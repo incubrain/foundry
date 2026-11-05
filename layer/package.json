@@ -29,6 +29,7 @@
     "modules/ai-robots.ts",
     "modules/config.ts",
     "modules/css.ts",
+    "modules/kit",
     "modules/blog/index.ts",
     "modules/blog/core",
     "modules/blog/runtime",

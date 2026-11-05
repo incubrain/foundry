@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { createResolver, useNuxt } from '@nuxt/kit'
 import { defineNuxtConfig } from 'nuxt/config'
 import { ICON_LIBRARIES } from './shared/constants'
+import { optionalModules } from './modules/kit/optional-modules'
 
 const { resolve } = createResolver(import.meta.url)
 
@@ -48,11 +49,13 @@ export default defineNuxtConfig({
     '@nuxt/image',
     '@nuxtjs/mcp-toolkit',
     '@vueuse/nuxt',
-    '@nuxt/test-utils/module',
+    // Not a layer dependency, and the dev tooling below is devDependencies only:
+    // each loads only when the consumer has it installed (product-validator-bl0).
+    optionalModules(['@nuxt/test-utils/module']),
   ],
 
   $development: {
-    modules: ['@nuxt/eslint', '@compodium/nuxt', '@nuxt/hints'],
+    modules: [optionalModules(['@nuxt/eslint', '@compodium/nuxt', '@nuxt/hints'])],
 
     devtools: { enabled: true },
 
