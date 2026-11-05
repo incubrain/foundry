@@ -8,14 +8,19 @@ import { ensureRequestId, zodIssueCodes } from '../utils/page-request'
 // stack-trace cap). Over it the value is cut, not refused: a 400 would lose the
 // lead a long message came with, and the row's size is what matters here.
 const MAX_FIELD_CHARS = 1000
+// A form's field names are identifiers and there are a handful of them, so
+// unlike a value these are refused when over: a row can't hold more than
+// 32 x (64 + 1000) chars ≈ 34 KB, against ~350 B for a normal one.
+const MAX_FIELD_KEY_CHARS = 64
+const MAX_FIELDS = 32
 
 // Strict schema matching FieldDef types from useFormCapture
 const captureSchema = z.object({
-  formData: z.record(z.string(), z.union([
+  formData: z.record(z.string().max(MAX_FIELD_KEY_CHARS), z.union([
     z.string().transform(value => value.slice(0, MAX_FIELD_CHARS)),
     z.number(),
     z.boolean(),
-  ])),
+  ])).refine(fields => Object.keys(fields).length <= MAX_FIELDS, { message: `At most ${MAX_FIELDS} fields` }),
   antiSpam: z.object({
     honeypot: z.string().optional(),
     timeOnForm: z.number().optional(),

@@ -1,13 +1,14 @@
 import { z } from 'zod'
 import { appendSignal } from '../utils/signal-buffer'
+import { readCappedBody } from '../utils/body-cap'
 import { describeVisitor } from '../utils/visitor-class'
 import { clampClientTs, zodIssueCodes } from '../utils/page-request'
 import { SIGNAL_TEXT_MAX } from '../../runtime/types/signal'
 
 // Sized for the identity-event stream (ui.click / ui.section / ui.page): the
 // client batches at most `MAX_QUEUE` rows per POST (useSignalQueue.ts), so
-// MAX_ROWS is that with headroom and MAX_BODY_BYTES covers 100 fat rows.
-const MAX_BODY_BYTES = 128 * 1024
+// MAX_ROWS is that with headroom, and the shared body cap (`body-cap.ts`, also
+// the webhook's) covers 100 fat rows.
 const MAX_ROWS = 100
 
 const rowSchema = z.object({
@@ -46,14 +47,11 @@ const ingestSchema = z.object({
  * is a 4xx, not a crash: a body that isn't JSON is a 400, never a 500.
  */
 export default defineEventHandler(async (event) => {
+  // 413 `body:too_large` over the cap, refused from `content-length` or counted
+  // as the bytes arrive — an oversized body is never buffered, so this route
+  // (public, unauthenticated) can't be used to exhaust memory.
+  await readCappedBody(event)
   const raw = await readRawBody(event)
-  if (raw && raw.length > MAX_BODY_BYTES) {
-    throw createError({
-      statusCode: 413,
-      statusMessage: `Signal payload too large: ${raw.length} bytes, limit is ${MAX_BODY_BYTES}`,
-      data: { issues: ['body:too_large'] },
-    })
-  }
 
   let body: unknown = {}
   if (raw) {

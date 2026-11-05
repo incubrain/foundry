@@ -91,6 +91,28 @@ describe('POST /api/_signals/ingest — rejections', () => {
     expect(error?.data).toEqual({ issues: ['body:too_large'] })
   })
 
+  it('refuses a chunked body at the cap while it is still streaming, never buffering it', async () => {
+    const event = makeEvent({ method: 'POST', url: '/api/_signals/ingest', headers: { 'content-type': 'application/json', 'transfer-encoding': 'chunked' } })
+    event.node.req.push(`{"rows":[{"kind":"event","name":"ui.click","data":{"pad":"${'x'.repeat(200 * 1024)}`)
+    // Never ended: the answer has to come from counting what arrived.
+
+    const error = await thrown(ingest, event)
+
+    expect(error?.statusCode).toBe(413)
+    expect(error?.data).toEqual({ issues: ['body:too_large'] })
+    expect(rows()).toEqual([])
+  })
+
+  it('counts the bytes that arrive, so a lying content-length does not get past the cap', async () => {
+    const event = ingestPost({ rows: [goodRow({ data: { pad: 'x'.repeat(200 * 1024) } })] })
+    event.node.req.headers['content-length'] = '10'
+
+    const error = await thrown(ingest, event)
+
+    expect(error?.statusCode).toBe(413)
+    expect(rows()).toEqual([])
+  })
+
   it('does not append a row itself on a rejection (the error hook owns that)', async () => {
     await thrown(ingest, ingestPost('not json'))
     await thrown(ingest, ingestPost({ rows: [] }))
@@ -200,14 +222,26 @@ describe('POST /api/v1/webhook', () => {
     expect(stored).toMatchObject({ short: 'hi', seats: 3, newsletter: true })
   })
 
-  it('accepts a form near the body cap, with every value cut to size', async () => {
-    const formData = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`field${i}`, 'v'.repeat(1100)]))
+  it('accepts a form at the field limit, with every value cut to size', async () => {
+    const formData = Object.fromEntries(Array.from({ length: 32 }, (_, i) => [`${'k'.repeat(62)}${String(i).padStart(2, '0')}`, 'v'.repeat(1100)]))
 
     const result = await webhook(post('/api/v1/webhook', { formData }))
 
     expect(result).toMatchObject({ success: true })
     const stored = (rows()[0]!.data as { formData: Record<string, string> }).formData
     expect(Object.values(stored).every(value => value.length === 1000)).toBe(true)
+  })
+
+  it('refuses a form with more than 32 fields, or a field name over 64 chars — a row stays small', async () => {
+    const tooMany = Object.fromEntries(Array.from({ length: 33 }, (_, i) => [`field${i}`, 'v']))
+    const longKey = { ['k'.repeat(65)]: 'v' }
+
+    for (const formData of [tooMany, longKey]) {
+      const error = await thrown(webhook, post('/api/v1/webhook', { formData }))
+      expect(error?.statusCode).toBe(400)
+      expect((error!.data as { issues: string[] }).issues[0]).toMatch(/^formData/)
+    }
+    expect(appendSignal).not.toHaveBeenCalled()
   })
 
   it('still silently accepts a honeypot hit without a row', async () => {
