@@ -4,13 +4,16 @@ import { computed } from 'vue'
 const props = withDefaults(
   defineProps<{ title?: string, description?: string, headline?: string }>(),
   {
-    title: 'title',
-    description: 'description',
+    title: '',
+    description: '',
   },
 )
 
-const title = computed(() => (props.title || '').slice(0, 60))
-const description = computed(() => (props.description || '').slice(0, 200))
+// Never name a local after a prop: nuxt-og-image keeps only the script-setup
+// bindings typed 'props', so a `title` local drops the `title` prop and every
+// card renders the default (product-validator-2su.15).
+const shownTitle = computed(() => props.title.slice(0, 60))
+const shownDescription = computed(() => props.description.slice(0, 200))
 
 // The card is dark, so prefer the dark logo.
 const logo = useAppConfig().logo
@@ -74,16 +77,16 @@ const logoSrc = logo?.dark || logo?.light
         >
       </div>
       <h1
-        v-if="title"
+        v-if="shownTitle"
         class="flex justify-center m-0 text-5xl font-semibold mb-4 text-white"
       >
-        <span>{{ title }}</span>
+        <span>{{ shownTitle }}</span>
       </h1>
       <p
-        v-if="description"
+        v-if="shownDescription"
         class="text-center text-2xl text-neutral-300 leading-tight"
       >
-        {{ description }}
+        {{ shownDescription }}
       </p>
     </div>
   </div>
