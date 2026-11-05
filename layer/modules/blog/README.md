@@ -219,5 +219,6 @@ Cloudflare preset Nuxt Content ships each dump as a static asset, which no middl
 guard. Scheduling is a visibility rule, **not secrecy**: do not put an embargoed secret in a
 scheduled post; keep it on an unmerged branch until it should be public.
 
-Plugin order matters: `./modules/blog` must stay after `nuxt-llms` in
-`layer/nuxt.config.ts`, so its llms hooks run after Nuxt Content's.
+The llms.txt / llms-full.txt filter registers its hooks on the first request, so they run
+after Nuxt Content's whatever order Nitro registers plugins in (an installed package
+differs from the workspace). `pnpm smoke:packed` checks it on a packed tarball.

@@ -42,9 +42,12 @@ export default defineNuxtConfig({
     // title/description defaults that make the module actually register its
     // routes (it silently no-ops without a `domain`).
     'nuxt-llms',
-    // Blog (off unless `foundry.blog.enabled`). Must stay AFTER 'nuxt-llms': its
-    // Nitro plugin filters not-live posts out of llms.txt / llms-full.txt, so it
-    // has to run after @nuxt/content's llms hooks (plugins run in this order).
+    // Blog (off unless `foundry.blog.enabled`). Must stay AFTER '@nuxt/content':
+    // its `modules:done` hook takes `blog` out of Nuxt Content's raw route after
+    // Nuxt Content sets `llms.contentRawMarkdown`. Its llms.txt / llms-full.txt
+    // filter does not depend on this order: Nitro plugin order differs once the
+    // layer is installed from npm, so the filter registers its hooks on the first
+    // request (product-validator-m0s.45; `pnpm smoke:packed` pins it).
     resolve('./modules/blog'),
     '@nuxt/image',
     '@nuxtjs/mcp-toolkit',
