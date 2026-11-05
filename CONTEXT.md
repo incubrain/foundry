@@ -19,6 +19,7 @@ pnpm verify          # dev:prepare + lint + typecheck
 pnpm test:e2e        # playground e2e (boots a real Nuxt server per spec; also a CI job)
 pnpm smoke <url>         # HTTP smoke against any Foundry site (server contract)
 pnpm smoke:browser <url> # browser smoke: render, hydrate, console errors, ui.page telemetry
+pnpm smoke:packed        # release check: builds a throwaway consumer from the packed layer tarball
 ```
 
 Smoke runner flags, where to point them and how to read their reports: `docs/debugging.md`.

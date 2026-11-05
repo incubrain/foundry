@@ -32,7 +32,8 @@
     "test:coverage": "vitest --coverage",
     "test:e2e": "pnpm --dir playground run test:e2e",
     "smoke": "node scripts/smoke.mjs",
-    "smoke:browser": "node scripts/browser-smoke.mjs"
+    "smoke:browser": "node scripts/browser-smoke.mjs",
+    "smoke:packed": "node scripts/packed-consumer.mjs"
   },
   "dependencies": {
     "@nuxt/eslint": "^1.17.0",

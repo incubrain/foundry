@@ -1,0 +1,136 @@
+#!/usr/bin/env node
+// Packed-consumer check: builds what an npm install of the layer actually ships.
+//
+//   pnpm smoke:packed [--keep] [--dir=<path>]
+//
+// Packs layer/, installs the tarball into a throwaway consumer outside the workspace (a live,
+// a draft and a scheduled post), runs `nuxt build`, and checks the prerendered /llms.txt and
+// /llms-full.txt. Installed from a tarball, Nitro registers the layer's plugins in a different
+// order than in the workspace (product-validator-m0s.45), so the workspace tests cannot see this.
+// Setup steps stop at the first failure; every output check is then reported with expected vs
+// actual. Exit 1 on any fail. A temp work dir is removed on success unless --keep; a --dir is kept.
+
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, relative, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { Recorder, parseArgs } from './lib/smoke-common.mjs'
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const { flags } = parseArgs(process.argv.slice(2))
+const ownDir = typeof flags.dir !== 'string'
+const work = ownDir ? mkdtempSync(join(tmpdir(), 'foundry-packed-')) : resolve(flags.dir)
+if (!relative(root, work).startsWith('..')) {
+  console.error(`Refusing --dir inside the workspace (${work}): pnpm would install it as a workspace package.`)
+  process.exit(2)
+}
+
+const POSTS = {
+  live: { slug: 'packed-live', front: 'publishAt: "2026-01-01T00:00:00Z"' },
+  draft: { slug: 'packed-draft', front: 'publishAt: "2026-01-01T00:00:00Z"\ndraft: true' },
+  scheduled: { slug: 'packed-scheduled', front: 'publishAt: "2099-01-01T00:00:00Z"' },
+}
+
+function step(name, cmd, args, cwd, log) {
+  const started = Date.now()
+  const run = spawnSync(cmd, args, { cwd, encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: '--max-old-space-size=4096' } })
+  writeFileSync(join(work, log), `${run.stdout ?? ''}\n${run.stderr ?? ''}`)
+  if (run.status === 0) {
+    console.log(`ok    ${name} (${Math.round((Date.now() - started) / 1000)}s)`)
+    return
+  }
+  console.error(`FAIL  ${name}: \`${cmd} ${args.join(' ')}\` exited ${run.status ?? run.signal} in ${cwd}`)
+  console.error(`${run.stderr || run.stdout}`.trim().split('\n').slice(-15).join('\n'))
+  console.error(`Full log: ${join(work, log)}`)
+  process.exit(1)
+}
+
+// 1. Pack the layer exactly as `pnpm layer:publish` would.
+const packDir = join(work, 'pack')
+rmSync(packDir, { recursive: true, force: true })
+mkdirSync(packDir, { recursive: true })
+step('pack layer', 'pnpm', ['pack', '--pack-destination', packDir], join(root, 'layer'), 'pack.log')
+const tarball = readdirSync(packDir).find(f => f.endsWith('.tgz'))
+if (!tarball) {
+  console.error(`FAIL  pack layer: no .tgz in ${packDir}`)
+  process.exit(1)
+}
+
+// 2. A blog consumer shaped like drewmacgibbon.com: extends the layer, blog on, hoisted install.
+const site = join(work, 'consumer')
+const files = {
+  'package.json': JSON.stringify({
+    name: 'foundry-packed-consumer',
+    private: true,
+    type: 'module',
+    dependencies: {
+      '@incubrain/foundry': `file:${join(packDir, tarball)}`,
+      'nuxt': JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).dependencies.nuxt,
+    },
+  }, null, 2),
+  '.npmrc': 'shamefully-hoist=true\n',
+  'nuxt.config.ts': `export default defineNuxtConfig({\n  extends: ['@incubrain/foundry'],\n  foundry: { blog: { enabled: true } },\n})\n`,
+  'content.config.ts': [
+    `import { defineContentConfig, defineCollection } from '@nuxt/content'`,
+    `import { baseBlogSchema } from '@incubrain/foundry/schemas'`,
+    ``,
+    `export default defineContentConfig({`,
+    `  collections: {`,
+    `    blog: defineCollection({ type: 'page', source: { include: 'blog/**/*.md', prefix: '/blog' }, schema: baseBlogSchema }),`,
+    `  },`,
+    `})`,
+    ``,
+  ].join('\n'),
+  'content/pages/index.md': '---\ntitle: Packed consumer\n---\n\nPacked consumer home.\n',
+}
+for (const [kind, { slug, front }] of Object.entries(POSTS)) {
+  const marker = `PACKED-${kind.toUpperCase()}`
+  files[`content/blog/${slug}.md`] = `---\ntitle: ${marker}-TITLE\ndescription: ${marker}-DESCRIPTION\n${front}\n---\n\n${marker}-BODY\n`
+}
+for (const [file, body] of Object.entries(files)) {
+  mkdirSync(dirname(join(site, file)), { recursive: true })
+  writeFileSync(join(site, file), body)
+}
+
+// 3. Install and build.
+step('install tarball', 'pnpm', ['install', '--prefer-offline'], site, 'install.log')
+step('nuxt build', 'pnpm', ['exec', 'nuxt', 'build'], site, 'build.log')
+
+// 4. Check the prerendered files.
+const read = (name) => {
+  const file = join(site, '.output/public', name)
+  return existsSync(file) ? readFileSync(file, 'utf8') : null
+}
+const txt = read('llms.txt')
+const full = read('llms-full.txt')
+const rec = new Recorder()
+const check = (id, name, ok, expected, actual) => rec.add(id, name, ok ? 'pass' : 'fail', expected, actual)
+const hiddenMentions = text => ['draft', 'scheduled'].flatMap(kind =>
+  [POSTS[kind].slug, `PACKED-${kind.toUpperCase()}`].filter(needle => text.includes(needle)))
+
+check('txt-exists', 'llms.txt prerendered', txt !== null, '.output/public/llms.txt', txt === null ? 'missing' : `${txt.length} bytes`)
+check('full-exists', 'llms-full.txt prerendered', full !== null, '.output/public/llms-full.txt', full === null ? 'missing' : `${full.length} bytes`)
+if (txt !== null) {
+  const liveLinks = [...txt.matchAll(/\]\(([^)]+)\)/g)].map(m => m[1]).filter(href => href.includes(POSTS.live.slug))
+  check('txt-live', 'llms.txt links the live post once, at its /raw route',
+    liveLinks.length === 1 && new URL(liveLinks[0], 'http://x').pathname === `/raw/blog/${POSTS.live.slug}.md`,
+    `[…/raw/blog/${POSTS.live.slug}.md]`, JSON.stringify(liveLinks))
+  check('txt-hidden', 'llms.txt never mentions the draft or scheduled post', hiddenMentions(txt).length === 0, '[]', JSON.stringify(hiddenMentions(txt)))
+}
+if (full !== null) {
+  check('full-live', 'llms-full.txt carries the live post', full.includes('PACKED-LIVE-BODY'), 'PACKED-LIVE-BODY', full.includes('PACKED-LIVE-BODY') ? 'present' : 'absent')
+  check('full-hidden', 'llms-full.txt never mentions the draft or scheduled post', hiddenMentions(full).length === 0, '[]', JSON.stringify(hiddenMentions(full)))
+  // Chunks are joined with '\n\n'; an empty one shows as a blank run at the start, middle or end.
+  const blank = full.match(/^\s*\n\n|\n\n[ \t]*\n\n|\n\n\s*$/)
+  check('full-chunks', 'llms-full.txt has no empty chunk', !blank, 'no blank chunk', blank ? `blank run at offset ${blank.index}: ${JSON.stringify(full.slice(Math.max(0, blank.index - 20), blank.index + blank[0].length + 20))}` : 'none')
+}
+
+for (const c of rec.checks) {
+  console.log(`${c.status === 'pass' ? 'ok   ' : 'FAIL '} ${c.name}${c.status === 'pass' ? '' : `\n      expected ${c.expected}\n      actual   ${c.actual}`}`)
+}
+const { pass, fail } = rec.counts()
+console.log(`\n${pass} passed, ${fail} failed — layer ${tarball}`)
+if (fail > 0 || flags.keep === true || !ownDir) console.log(`Work dir kept: ${work}`)
+else rmSync(work, { recursive: true, force: true })
+process.exit(fail > 0 ? 1 : 0)

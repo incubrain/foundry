@@ -10,6 +10,7 @@ pnpm test                    # all tests pass
 pnpm build                   # layer builds
 pnpm build:foundry           # example app builds against the layer
 pnpm layer:check             # npm pack dry run — verify files list
+pnpm smoke:packed            # builds a throwaway consumer from the packed tarball; checks llms.txt hides drafts (~1 min)
 pnpm layer:release:dry       # release-it dry run — preview tag, changelog, GitHub release
 ```
 
