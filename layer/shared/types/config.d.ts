@@ -34,6 +34,8 @@ declare module 'nuxt/schema' {
       pagesBackLabel?: string
       pagesPrefix?: string
       defaultAuthor?: string
+      // File icon + hover preview on internal Markdown links (ProseA); default true.
+      decorateInternalLinks?: boolean
       // Keep in lockstep with the `content` group of `nuxt.schema.ts`: that
       // file compiles into `CustomAppConfig`, which `AppConfigInput` extends,
       // so a key declared here but missing there is still TS2353 in a
@@ -97,6 +99,8 @@ declare module 'nuxt/schema' {
       pagesBackLabel?: string
       pagesPrefix?: string
       defaultAuthor?: string
+      // File icon + hover preview on internal Markdown links (ProseA); default true.
+      decorateInternalLinks?: boolean
       routing?: Record<string, string>
     }
     ui?: {

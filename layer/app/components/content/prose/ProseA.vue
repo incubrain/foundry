@@ -22,6 +22,7 @@ const props = defineProps({
 })
 
 const route = useRoute()
+const appConfig = useAppConfig()
 const { getPageMetadata, resolveInternalPath, getCollectionForRoute }
   = useContentConfig()
 
@@ -30,6 +31,10 @@ const isInternalLink = computed(() => {
   if (!props.href) return false
   return !props.href.match(/^(https?|mailto|tel):/)
 })
+
+// Icon + hover preview on internal links; a site opts out with
+// `content.decorateInternalLinks: false` in app.config.
+const decorate = computed(() => appConfig.content?.decorateInternalLinks !== false)
 
 // Get the current page's collection to use as context for internal links
 const currentCollection = computed(() => getCollectionForRoute(route.path))
@@ -50,7 +55,7 @@ const internalPageData = computed(() => {
 <template>
   <!-- Internal documentation link with popover -->
   <UPopover
-    v-if="isInternalLink"
+    v-if="isInternalLink && decorate"
     mode="hover"
     :open-delay="300"
     :close-delay="100"
@@ -92,10 +97,10 @@ const internalPageData = computed(() => {
     </template>
   </UPopover>
 
-  <!-- Regular link: render with link styling -->
+  <!-- Regular link (or an undecorated internal one): render with link styling -->
   <NuxtLink
     v-else
-    :href="props.href"
+    :href="isInternalLink ? internalHref : props.href"
     :target="props.target"
     class="font-medium text-primary underline underline-offset-[3px] hover:decoration-2 transition-all duration-200"
   >

@@ -11,6 +11,8 @@ export default defineAppConfig({
     searchable: ['pages'],
     // Back button label for article layout
     pagesBackLabel: 'Back',
+    // File icon + hover preview on internal Markdown links; false = plain links
+    decorateInternalLinks: true,
     // Additional routing paths
     routing: {
       sources: '/sources',

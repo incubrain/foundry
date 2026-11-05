@@ -176,6 +176,13 @@ export default defineNuxtSchema({
           icon: 'i-lucide-arrow-left',
           default: 'Back',
         }),
+        decorateInternalLinks: field({
+          type: 'boolean',
+          title: 'Decorate Internal Links',
+          description: 'File icon and hover preview on internal Markdown links. false renders them as plain links.',
+          icon: 'i-lucide-link',
+          default: true,
+        }),
         pagesPrefix: field({
           type: 'string',
           title: 'Pages Prefix',
