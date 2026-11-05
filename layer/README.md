@@ -31,6 +31,9 @@ Optional peer dependencies, added in your own app when you want them: `nuxt-stud
 (visual content editing), `@iconify-json/lucide` and `@iconify-json/simple-icons` (icon
 sets), `better-sqlite3`.
 
+`satori` and `@resvg/resvg-js` are real dependencies: they render the layer's OG card
+(`OgImageLanding.satori.vue`), so a site does not install them itself.
+
 The layer's dev tooling (`@nuxt/eslint`, `@compodium/nuxt`, `@nuxt/hints`) and
 `@nuxt/test-utils/module` load only when your app has them installed, so `nuxt dev` runs
 with just `@incubrain/foundry` and `nuxt`.
