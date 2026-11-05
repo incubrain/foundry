@@ -21,6 +21,7 @@
   },
   "files": [
     "content.collections.ts",
+    "content.config.ts",
     "nuxt.config.ts",
     "nuxt.schema.ts",
     "README.md",

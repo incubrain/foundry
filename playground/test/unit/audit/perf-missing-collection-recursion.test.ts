@@ -10,12 +10,13 @@
 // renders again ... an unbounded self-fetch recursion that holds every pending render in
 // memory until the Nitro worker hits its heap limit.
 //
-// The published package does NOT ship `layer/content.config.ts` (it is not in
-// package.json `files`), yet the layer queries `config` (app.vue), `navigation`
-// (useNavigation) and `pages` (the catch-all's /api/_foundry/content/page) on every
-// render. A consumer with no content.config.ts, or one that defines only `blog` (like
-// the audit fixture), therefore OOMs on its first page request — in `nuxt dev` and in a
-// production build alike. Repro + bisection table: findings/perf.md, PERF-2.
+// The layer queries `config` (app.vue), `navigation` (useNavigation) and `pages` (the
+// catch-all's /api/_foundry/content/page) on every render, but the published package
+// did not ship `layer/content.config.ts` (it was missing from package.json `files`). A
+// consumer with no content.config.ts, or one that defines only `blog`, therefore OOMed
+// on its first page request — in `nuxt dev` and in a production build alike. Shipping
+// the config fixed it; this test keeps it shipped. Repro + bisection: the 0.11 audit
+// report, PERF-1.
 import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
@@ -53,8 +54,7 @@ describe('perf audit: an undefined content collection must not recurse into the 
     expect(page).toMatch(/\/api\/_foundry\/content\/page/)
   })
 
-  // audit: Undefined content collection recurses into the SSR renderer until the heap is exhausted (2su.13) — remove .fails when fixed
-  it.fails('the published package either defines those collections or answers unknown /__nuxt_content/* queries without rendering', () => {
+  it('the published package either defines those collections or answers unknown /__nuxt_content/* queries without rendering', () => {
     const files = shippedFiles()
 
     // Fix A: ship a content.config.ts that defines every always-queried collection.
