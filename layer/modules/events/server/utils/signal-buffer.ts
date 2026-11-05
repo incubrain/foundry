@@ -18,11 +18,18 @@ import type { SaltKeeper } from './visitor-hash'
  * `DEFAULT_SIGNAL_RETENTION_MS` window (14 days) with headroom, so a consumer
  * that's down for the entire retention window still catches up without gaps.
  * Cost is bounded — ~350 bytes of serialised row, so ~60 MB at a full 170_000
- * in the default memory driver. Set `NUXT_SIGNAL_STORE_DIR` (see
- * `server/plugins/signal-storage.ts`) to mount `signals` onto disk instead —
- * e.g. a Railway Volume — so the buffer survives a restart.
+ * in the default memory driver. That is an average, not a limit: the row cap
+ * counts rows, so the byte budget below is what holds the line when a row is
+ * fat. It allows 512 B a row (~87 MB), a little over the biggest ordinary row
+ * (a `page_request` with a long User-Agent, ~520 B), so normal traffic reaches
+ * the row cap first and only fat rows reach the budget. Set `NUXT_SIGNAL_STORE_DIR` (see `server/plugins/signal-storage.ts`)
+ * to mount `signals` onto disk instead — e.g. a Railway Volume — so the buffer
+ * survives a restart.
  */
 export const DEFAULT_SIGNAL_CAPACITY = 170_000
+/** What one row is allowed to cost against the byte budget — see above. */
+const ROW_BYTES_ALLOWANCE = 512
+export const DEFAULT_SIGNAL_MAX_BYTES = DEFAULT_SIGNAL_CAPACITY * ROW_BYTES_ALLOWANCE
 /** Raised with the buffer: a consumer catching up over a 10x deeper buffer pages half as often. */
 export const MAX_EXPORT_LIMIT = 2000
 /**
@@ -45,10 +52,16 @@ interface StoredMeta {
   head?: number
   oldest?: number
   epoch?: string
+  bytes?: number
 }
+
+/** A row's size against the byte budget: its serialised length, which is what the driver stores. */
+const rowBytes = (row: SignalRow) => JSON.stringify(row).length
 
 export interface SignalBufferOptions {
   capacity?: number
+  /** Oldest rows are evicted once the buffered rows serialise to more than this, whatever the row count. */
+  maxBytes?: number
   /** Rows older than this are pruned on append, regardless of capacity. */
   retentionMs?: number
   /**
@@ -92,10 +105,11 @@ export interface SignalBuffer {
  * default — `server/plugins/signal-storage.ts` mounts `signals` onto disk via
  * `NUXT_SIGNAL_STORE_DIR` so it survives restarts). `seq` is the cursor.
  *
- * Two eviction rules, both enforced on every append and merged into one
+ * Three eviction rules, all enforced on every append and merged into one
  * `oldest` cursor (persisted in `meta` alongside `head` so both survive a
- * restart): the hard `capacity` cap, and `retentionMs` — a row older than the
- * window is pruned even when the buffer is far from full.
+ * restart): the hard `capacity` cap, `retentionMs` — a row older than the
+ * window is pruned even when the buffer is far from full — and the `maxBytes`
+ * budget, which evicts oldest-first when the rows kept are too big in total.
  *
  * `meta` also carries the buffer's `epoch`: an id minted once, when the storage
  * has none, and kept for as long as the storage keeps `meta`. `seq` restarts at
@@ -108,11 +122,14 @@ export function createSignalBuffer(
 ): SignalBuffer {
   const capacity = Math.max(1, options.capacity ?? DEFAULT_SIGNAL_CAPACITY)
   const retentionMs = Math.max(0, options.retentionMs ?? DEFAULT_SIGNAL_RETENTION_MS)
+  const maxBytes = Math.max(1, options.maxBytes ?? DEFAULT_SIGNAL_MAX_BYTES)
   const driver = options.driver ?? 'memory'
 
   let head = 0
   let oldest = 1
   let epoch = ''
+  // Serialised size of the rows between `oldest` and `head`.
+  let bytes = 0
   let evicted = 0
   // One shared load, so concurrent first callers (an append racing a health
   // check) cannot each mint a different epoch.
@@ -132,12 +149,17 @@ export function createSignalBuffer(
       // same cursor — skip past them instead.
       while (await storage.hasItem(rowKey(head + 1))) head++
 
+      // A store from before the budget has no byte count: price its rows at the
+      // allowance rather than reading every one back at boot.
+      const savedBytes = Number(meta?.bytes)
+      bytes = Number.isFinite(savedBytes) ? savedBytes : Math.max(0, head - oldest + 1) * ROW_BYTES_ALLOWANCE
+
       const stored = typeof meta?.epoch === 'string' && meta.epoch ? meta.epoch : ''
       epoch = stored || crypto.randomUUID()
       if (!stored) {
         // Persist right away: a fs-backed buffer that is read (health, export)
         // but not yet appended to must not change epoch on the next restart.
-        await storage.setItem(META_KEY, { head, oldest, epoch }).catch((error) => {
+        await storage.setItem(META_KEY, { head, oldest, epoch, bytes }).catch((error) => {
           log.warn(`signal buffer could not persist its epoch: ${String(error?.message ?? error)}`)
         })
       }
@@ -152,8 +174,10 @@ export function createSignalBuffer(
    * Advance the `oldest` cursor forward, removing everything it passes: first
    * unconditionally up to the hard capacity floor, then — only while
    * `retentionMs` is enabled — while the next row in line is older than the
-   * cutoff. Rows are appended in roughly chronological order, so a single
-   * forward walk (not a full scan) is enough to find the retained window.
+   * cutoff, then while the rows kept outweigh the byte budget (never the newest
+   * row, so an over-budget row alone still stands). Rows are appended in
+   * roughly chronological order, so a single forward walk (not a full scan) is
+   * enough to find the retained window.
    *
    * Scoped to exact `row:<seq>` keys only — never `storage.clear()` or a
    * prefix sweep. The `signals` mount also carries other keys (`meta`, and
@@ -163,9 +187,17 @@ export function createSignalBuffer(
   const prune = async (capacityFloor: number, currentHead: number) => {
     let cursor = oldest
 
-    while (cursor < capacityFloor) {
-      await storage.removeItem(rowKey(cursor))
+    // Drop one row and credit its size back to the budget. The size comes from
+    // the stored row itself, so it holds across a restart on a disk-backed store.
+    const evict = async (seq: number, known?: SignalRow) => {
+      const row = known ?? await storage.getItem<SignalRow>(rowKey(seq))
+      if (row) bytes = Math.max(0, bytes - rowBytes(row))
+      await storage.removeItem(rowKey(seq))
       evicted++
+    }
+
+    while (cursor < capacityFloor) {
+      await evict(cursor)
       cursor++
     }
 
@@ -178,10 +210,14 @@ export function createSignalBuffer(
           continue
         }
         if (candidate.ts >= cutoff) break
-        await storage.removeItem(rowKey(cursor))
-        evicted++
+        await evict(cursor, candidate)
         cursor++
       }
+    }
+
+    while (bytes > maxBytes && cursor < currentHead) {
+      await evict(cursor)
+      cursor++
     }
 
     oldest = cursor
@@ -204,12 +240,13 @@ export function createSignalBuffer(
     // hole that no consumer could ever fill.
     await storage.setItem(rowKey(seq), row)
     head = seq
+    bytes += rowBytes(row)
 
     // The row is durable from here on. Housekeeping failing must not turn a
     // stored row into a rejected append: log it and let the next append retry.
     try {
       await prune(Math.max(1, seq - capacity + 1), seq)
-      await storage.setItem(META_KEY, { head, oldest, epoch })
+      await storage.setItem(META_KEY, { head, oldest, epoch, bytes })
     }
     catch (error) {
       log.warn(`signal buffer housekeeping failed after seq ${seq}: ${String((error as Error)?.message ?? error)}`)

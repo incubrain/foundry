@@ -1,6 +1,6 @@
 import type { H3Event } from 'h3'
 import { appendSignal } from '../../modules/events/server/utils/signal-buffer'
-import { ensureRequestId } from '../../modules/events/server/utils/page-request'
+import { ensureRequestId, truncate } from '../../modules/events/server/utils/page-request'
 
 /**
  * MCP tool calls → the signal buffer.
@@ -17,6 +17,14 @@ import { ensureRequestId } from '../../modules/events/server/utils/page-request'
 
 /** Keep one argument value from bloating a buffered row. */
 const MAX_ARG_CHARS = 200
+
+/**
+ * The tool name and User-Agent arrive straight off the wire (before the toolkit
+ * has checked either), so they are cut like `args` are. The UA matches the
+ * `page_request` row's cap.
+ */
+const MAX_TOOL_CHARS = 128
+const MAX_USER_AGENT_CHARS = 512
 
 /** Ignore pathological arg objects rather than serialising them. */
 const MAX_ARG_KEYS = 10
@@ -74,9 +82,9 @@ export function captureMcpToolCall(
       name: 'mcp_tool_called',
       visitor: { class: 'agent' },
       data: {
-        tool,
+        tool: truncate(tool, MAX_TOOL_CHARS),
         args: summariseToolArgs(args),
-        userAgent: event ? getHeader(event, 'user-agent') ?? null : null,
+        userAgent: truncate(event && getHeader(event, 'user-agent'), MAX_USER_AGENT_CHARS) ?? null,
         // Links the call to the request's other rows (page_request, server_error).
         ...(event ? { requestId: ensureRequestId(event) } : {}),
       },

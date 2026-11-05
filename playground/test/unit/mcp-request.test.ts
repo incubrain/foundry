@@ -1,8 +1,15 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
+import * as h3 from 'h3'
 import {
   isMcpRequest,
   extractMcpToolCalls,
+  captureMcpRequest,
 } from '@incubrain/foundry/server/utils/mcp-request'
+import { captureMcpToolCall } from '@incubrain/foundry/server/utils/mcp-signal'
+import { SIGNAL_BODY_MAX_BYTES } from '@incubrain/foundry/modules/events/server/utils/body-cap'
+import { makeEvent } from './helpers/h3-event'
+
+vi.mock('@incubrain/foundry/server/utils/mcp-signal', () => ({ captureMcpToolCall: vi.fn() }))
 
 describe('isMcpRequest', () => {
   it('accepts a POST to the default /mcp route', () => {
@@ -126,5 +133,48 @@ describe('extractMcpToolCalls', () => {
     }))
 
     expect(extractMcpToolCalls(body).length).toBeLessThan(200)
+  })
+})
+
+describe('captureMcpRequest', () => {
+  const call = (name: string, args: Record<string, unknown> = {}) =>
+    JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } })
+  const post = (body: string) =>
+    makeEvent({ method: 'POST', url: '/mcp', headers: { 'content-type': 'application/json' }, body })
+
+  beforeAll(() => {
+    // The middleware reaches for Nitro auto-imports; hand it the real h3 ones.
+    vi.stubGlobal('readBody', h3.readBody)
+    vi.stubGlobal('getHeader', h3.getHeader)
+  })
+
+  beforeEach(() => {
+    vi.mocked(captureMcpToolCall).mockClear()
+  })
+
+  it('captures a tool call whose body is within the cap', async () => {
+    await captureMcpRequest(post(call('get-page', { path: '/a' })))
+
+    expect(captureMcpToolCall).toHaveBeenCalledTimes(1)
+    expect(captureMcpToolCall).toHaveBeenCalledWith('get-page', { path: '/a' }, expect.anything())
+  })
+
+  it('skips a body over the cap — without reading it, so mcp-toolkit still gets the whole thing', async () => {
+    const event = post(call('x'.repeat(SIGNAL_BODY_MAX_BYTES)))
+
+    await captureMcpRequest(event)
+
+    expect(captureMcpToolCall).not.toHaveBeenCalled()
+    expect((await h3.readRawBody(event, false))!.length).toBeGreaterThan(SIGNAL_BODY_MAX_BYTES)
+  })
+
+  it('skips a body that declares no length (chunked) rather than reading it unbounded', async () => {
+    const event = makeEvent({ method: 'POST', url: '/mcp', headers: { 'content-type': 'application/json', 'transfer-encoding': 'chunked' } })
+    event.node.req.push(call('get-page'))
+    // Never ended: a read would hang.
+
+    await captureMcpRequest(event)
+
+    expect(captureMcpToolCall).not.toHaveBeenCalled()
   })
 })

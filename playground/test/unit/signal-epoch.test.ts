@@ -69,13 +69,13 @@ describe('epoch', () => {
     expect((await buffer.identity()).epoch).toBe(before)
   })
 
-  it('persists the epoch in meta alongside head and oldest', async () => {
+  it('persists the epoch in meta alongside head, oldest and the byte count', async () => {
     const storage = memory()
     const buffer = createSignalBuffer(storage)
     await buffer.append(event('a'))
     const { epoch } = await buffer.snapshot()
 
-    expect(await storage.getItem('meta')).toEqual({ head: 1, oldest: 1, epoch })
+    expect(await storage.getItem('meta')).toEqual({ head: 1, oldest: 1, epoch, bytes: expect.any(Number) })
   })
 
   it('hands one epoch to concurrent first callers', async () => {

@@ -8,6 +8,7 @@ import fsDriver from 'unstorage/drivers/fs'
 import {
   createSignalBuffer,
   DEFAULT_SIGNAL_CAPACITY,
+  DEFAULT_SIGNAL_MAX_BYTES,
   DEFAULT_SIGNAL_RETENTION_MS,
   MAX_EXPORT_LIMIT,
 } from '@incubrain/foundry/modules/events/server/utils/signal-buffer'
@@ -259,6 +260,86 @@ describe('usage()', () => {
     await buffer.append(event('new'))
 
     expect(await buffer.usage()).toEqual({ used: 1, capacity: DEFAULT_SIGNAL_CAPACITY })
+  })
+})
+
+describe('byte budget', () => {
+  const memory = () => createStorage({ driver: memoryDriver() })
+  const fat = (name: string, chars: number): SignalInput => ({ ...event(name), data: { pad: 'x'.repeat(chars) } })
+  const names = async (buffer: ReturnType<typeof createSignalBuffer>) => (await buffer.read(0, 100)).rows.map(row => row.name)
+
+  it('defaults to the row cap times 512 B, above the ~520 B ceiling of an ordinary row', () => {
+    expect(DEFAULT_SIGNAL_MAX_BYTES).toBe(DEFAULT_SIGNAL_CAPACITY * 512)
+  })
+
+  it('evicts the oldest rows once the kept rows outweigh the budget, well under the row cap', async () => {
+    const buffer = createSignalBuffer(memory(), { maxBytes: 2500 })
+    for (const name of ['a', 'b', 'c', 'd', 'e']) await buffer.append(fat(name, 1000))
+
+    // ~1.1 KB a row: two fit, however many rows the capacity would allow.
+    expect(await names(buffer)).toEqual(['d', 'e'])
+    expect((await buffer.usage()).used).toBe(2)
+  })
+
+  it('lets one fat row push out many small ones', async () => {
+    const buffer = createSignalBuffer(memory(), { maxBytes: 2200 })
+    for (const name of ['a', 'b', 'c']) await buffer.append(event(name))
+    await buffer.append(fat('fat', 2000))
+
+    expect(await names(buffer)).toEqual(['fat'])
+  })
+
+  it('never evicts the newest row, even when it alone is over budget', async () => {
+    const buffer = createSignalBuffer(memory(), { maxBytes: 500 })
+    await buffer.append(event('small'))
+    await buffer.append(fat('huge', 5000))
+
+    expect(await names(buffer)).toEqual(['huge'])
+  })
+
+  it('is invisible to ordinary rows: nothing is evicted below the budget', async () => {
+    const buffer = createSignalBuffer(memory(), { capacity: 50 })
+    for (let i = 0; i < 50; i++) await buffer.append(event(`e${i}`))
+
+    expect((await buffer.usage()).used).toBe(50)
+  })
+
+  it('keeps the count honest across capacity eviction, so the budget frees as rows leave', async () => {
+    const buffer = createSignalBuffer(memory(), { capacity: 2, maxBytes: 2500 })
+    await buffer.append(fat('a', 1000))
+    await buffer.append(fat('b', 1000))
+    await buffer.append(event('c'))
+    await buffer.append(event('d'))
+
+    // The two fat rows left through the row cap, taking their bytes with them.
+    expect(await names(buffer)).toEqual(['c', 'd'])
+    await buffer.append(fat('e', 1000))
+    expect(await names(buffer)).toEqual(['d', 'e'])
+  })
+
+  it('persists the byte count in meta and keeps enforcing it after a restart', async () => {
+    const storage = memory()
+    const first = createSignalBuffer(storage, { maxBytes: 2500 })
+    await first.append(fat('a', 1000))
+    await first.append(fat('b', 1000))
+    expect(await storage.getItem<{ bytes: number }>('meta')).toMatchObject({ bytes: expect.any(Number) })
+
+    const restarted = createSignalBuffer(storage, { maxBytes: 2500 })
+    await restarted.append(fat('c', 1000))
+
+    expect(await names(restarted)).toEqual(['b', 'c'])
+  })
+
+  it('prices a store from before the budget at the per-row allowance, then enforces from there', async () => {
+    const storage = memory()
+    await storage.setItem('meta', { head: 3, oldest: 1, epoch: 'e' })
+    for (const seq of [1, 2, 3]) await storage.setItem(`row:${seq}`, { ...event(`old${seq}`), id: `id${seq}`, seq, ts: Date.now() })
+
+    const buffer = createSignalBuffer(storage, { maxBytes: 1600 })
+    await buffer.append(event('new'))
+
+    // 3 legacy rows priced at 512 B = 1536, plus the new ~120 B row, is over 1600: the oldest goes.
+    expect(await names(buffer)).toEqual(['old2', 'old3', 'new'])
   })
 })
 

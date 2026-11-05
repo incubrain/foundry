@@ -1,4 +1,5 @@
 import type { H3Event } from 'h3'
+import { SIGNAL_BODY_MAX_BYTES } from '../../modules/events/server/utils/body-cap'
 import { captureMcpToolCall } from './mcp-signal'
 
 /**
@@ -85,6 +86,14 @@ export function extractMcpToolCalls(body: unknown): McpToolCall[] {
  */
 export async function captureMcpRequest(event: H3Event): Promise<void> {
   if (!isMcpRequest(event.method, event.path)) return
+
+  // Capture must not change what the request does, so an oversized body is
+  // skipped, never refused — mcp-toolkit applies its own (4 MiB) limit. Only a
+  // declared, in-cap `content-length` is read: Node frames the body to it, so
+  // the read is bounded. A chunked POST declares nothing and can't be handed
+  // back once read, so it goes uncaptured (MCP clients send a length).
+  const length = Number(getHeader(event, 'content-length'))
+  if (!(length <= SIGNAL_BODY_MAX_BYTES)) return
 
   let body: unknown
   try {

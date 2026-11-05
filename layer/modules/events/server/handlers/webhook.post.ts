@@ -1,12 +1,18 @@
 import { z } from 'zod'
 import { appendSignal } from '../utils/signal-buffer'
+import { readCappedBody } from '../utils/body-cap'
 import { describeVisitor } from '../utils/visitor-class'
 import { ensureRequestId, zodIssueCodes } from '../utils/page-request'
+
+// Per-value cap, the largest free-text limit the module already uses (the
+// stack-trace cap). Over it the value is cut, not refused: a 400 would lose the
+// lead a long message came with, and the row's size is what matters here.
+const MAX_FIELD_CHARS = 1000
 
 // Strict schema matching FieldDef types from useFormCapture
 const captureSchema = z.object({
   formData: z.record(z.string(), z.union([
-    z.string(),
+    z.string().transform(value => value.slice(0, MAX_FIELD_CHARS)),
     z.number(),
     z.boolean(),
   ])),
@@ -21,6 +27,10 @@ const captureSchema = z.object({
 const MIN_FORM_TIME_MS = 2000
 
 export default defineEventHandler(async (event) => {
+  // Over-cap bodies are a 413 (thrown, not caught below); the read is bounded
+  // before `readBody` sees it.
+  await readCappedBody(event)
+
   // A missing, malformed or non-object body falls through to schema validation
   // below (→ 400) instead of a destructuring TypeError (→ 500).
   const body = await readBody(event).catch(() => undefined)

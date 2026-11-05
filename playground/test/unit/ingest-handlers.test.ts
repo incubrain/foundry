@@ -171,6 +171,45 @@ describe('POST /api/v1/webhook', () => {
     })
   })
 
+  it('returns 413, tagged body:too_large, over the body cap — and stores nothing', async () => {
+    const error = await thrown(webhook, post('/api/v1/webhook', { formData: { note: 'x'.repeat(130 * 1024) } }))
+
+    expect(error?.statusCode).toBe(413)
+    expect(error?.data).toEqual({ issues: ['body:too_large'] })
+    expect(appendSignal).not.toHaveBeenCalled()
+  })
+
+  it('enforces the cap on a body that declares no length', async () => {
+    const event = makeEvent({ method: 'POST', url: '/api/v1/webhook', headers: { 'content-type': 'application/json', 'transfer-encoding': 'chunked' } })
+    event.node.req.push(`{"formData":{"note":"${'x'.repeat(200 * 1024)}`)
+    // Never ended: the answer has to come from counting what arrived.
+
+    const error = await thrown(webhook, event)
+
+    expect(error?.statusCode).toBe(413)
+    expect(appendSignal).not.toHaveBeenCalled()
+  })
+
+  it('cuts a long string value to 1000 chars and leaves other values alone', async () => {
+    const formData = { message: 'm'.repeat(5000), short: 'hi', seats: 3, newsletter: true }
+
+    await webhook(post('/api/v1/webhook', { formData }))
+
+    const stored = (rows()[0]!.data as { formData: Record<string, unknown> }).formData
+    expect(stored.message).toBe('m'.repeat(1000))
+    expect(stored).toMatchObject({ short: 'hi', seats: 3, newsletter: true })
+  })
+
+  it('accepts a form near the body cap, with every value cut to size', async () => {
+    const formData = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`field${i}`, 'v'.repeat(1100)]))
+
+    const result = await webhook(post('/api/v1/webhook', { formData }))
+
+    expect(result).toMatchObject({ success: true })
+    const stored = (rows()[0]!.data as { formData: Record<string, string> }).formData
+    expect(Object.values(stored).every(value => value.length === 1000)).toBe(true)
+  })
+
   it('still silently accepts a honeypot hit without a row', async () => {
     const result = await webhook(post('/api/v1/webhook', { ...goodForm, antiSpam: { honeypot: 'gotcha' } }))
 
