@@ -19,10 +19,10 @@ export default defineEventHandler(async (event) => {
     q.path,
     fields ? { fields } : undefined,
   )
-  // Blog posts are scheduled: a hidden (or missing) post has no neighbours, and
-  // hidden posts are dropped before neighbours are picked, so prev/next only
-  // ever name live posts.
-  if (q.collection === 'blog') {
+  // With the blog module on, its posts are scheduled: a hidden (or missing) post
+  // has no neighbours, and hidden posts are dropped before neighbours are picked,
+  // so prev/next only ever name live posts. Without the module, nothing changes.
+  if (q.collection === 'blog' && useRuntimeConfig(event).public.foundryBlog) {
     if (!(await findLivePost(event, q.path))) throw createError({ statusCode: 404, statusMessage: 'Page not found' })
     const hidden = [...await hiddenPostPaths(event)]
     if (hidden.length) surround.where('path', 'NOT IN', hidden)

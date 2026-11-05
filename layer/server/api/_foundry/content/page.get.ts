@@ -11,9 +11,10 @@ export default defineEventHandler(async (event) => {
   if (typeof q.collection !== 'string' || typeof q.path !== 'string' || !q.collection || !q.path) {
     throw createError({ statusCode: 400, statusMessage: 'collection and path required' })
   }
-  // Blog posts are scheduled: a draft or not-yet-due post answers exactly like
-  // a missing one. Checked on the row, so no URL spelling gets around it.
-  if (q.collection === 'blog') return findLivePost(event, q.path)
+  // With the blog module on, its posts are scheduled: a draft or not-yet-due post
+  // answers exactly like a missing one. Checked on the row, so no URL spelling
+  // gets around it. A site's own `blog` collection without the module is untouched.
+  if (q.collection === 'blog' && useRuntimeConfig(event).public.foundryBlog) return findLivePost(event, q.path)
   // The query param is a string; queryCollection wants a typed Collections
   // key. Trust the caller (Foundry's own catch-all is the only consumer).
   return queryCollection(event, q.collection as keyof Collections)

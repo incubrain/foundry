@@ -9,10 +9,11 @@ import { createApp, createRouter, toWebHandler } from 'h3'
 export const ROWS = [
   { path: '/blog/draft-post', stem: 'blog/draft-post', title: 'Draft Post', publishAt: '2026-01-01T09:00:00Z', draft: true, body: 'SECRET-DRAFT-MARKER' },
   { path: '/blog/live-post', stem: 'blog/live-post', title: 'Live Post', publishAt: '2026-01-01T09:00:00Z', draft: false, body: 'SECRET-LIVE-MARKER' },
+  { path: '/blog/missing-publishat', stem: 'blog/missing-publishat', title: 'Missing PublishAt', publishAt: undefined, draft: false, body: 'SECRET-MISSING-MARKER' },
   { path: '/blog/quoted-live', stem: 'blog/quoted-live', title: 'Quoted Live', publishAt: '2026-02-01T09:00:00Z', draft: false, body: 'SECRET-QUOTEDLIVE-MARKER' },
   { path: '/blog/scheduled-post', stem: 'blog/scheduled-post', title: 'Scheduled Post', publishAt: '2999-01-01T09:00:00Z', draft: false, body: 'SECRET-SCHEDULED-MARKER' },
 ]
-export const HIDDEN = /SECRET-(DRAFT|SCHEDULED)-MARKER|Draft Post|Scheduled Post/
+export const HIDDEN = /SECRET-(DRAFT|SCHEDULED|MISSING)-MARKER|Draft Post|Scheduled Post|Missing PublishAt/
 
 type Row = (typeof ROWS)[number]
 type Where = (row: Row) => boolean
