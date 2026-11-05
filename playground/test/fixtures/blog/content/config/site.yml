@@ -1,0 +1,3 @@
+business:
+  name: Blog Fixture
+  mission: Blog-enabled fixture for the blog liveness e2e suite (product-validator-m0s.35/.36).

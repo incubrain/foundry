@@ -65,19 +65,27 @@ export default defineNuxtModule<BlogModuleOptions>({
       addComponent({ name, filePath: resolver.resolve(`./runtime/components/${name}.vue`), priority: -1 })
     }
 
-    // Server: data endpoints, the feed, the leak guard, and the llms/sitemap filter.
+    // Server: data endpoints, the feed, raw markdown, the content guard, and the llms/sitemap filter.
     addServerHandler({ route: '/api/_foundry/blog/posts', method: 'get', handler: resolver.resolve('./server/api/posts.get.ts') })
     addServerHandler({ route: '/api/_foundry/blog/post', method: 'get', handler: resolver.resolve('./server/api/post.get.ts') })
     addServerHandler({ route: `${prefix}/rss.xml`, method: 'get', handler: resolver.resolve('./server/routes/rss.xml.get.ts') })
-    addServerHandler({ middleware: true, handler: resolver.resolve('./server/middleware/guard.ts') })
+    addServerHandler({ route: `/raw${prefix}/**`, method: 'get', handler: resolver.resolve('./server/routes/raw.md.get.ts') })
+    addServerHandler({ middleware: true, handler: resolver.resolve('./server/middleware/content-guard.ts') })
     addServerPlugin(resolver.resolve('./server/plugins/discovery.ts'))
+
+    // Nuxt Content's raw-markdown route would serve every blog row, scheduled ones
+    // included; take the collection out of it (./server/routes/raw.md.get.ts serves
+    // live posts instead). Its own `modules:done` hook normalises the option first.
+    nuxt.hook('modules:done', () => {
+      const raw = (nuxt.options as { llms?: { contentRawMarkdown?: false | { excludeCollections?: string[] } } }).llms?.contentRawMarkdown
+      if (raw) raw.excludeCollections = [...new Set([...(raw.excludeCollections ?? []), 'blog'])]
+    })
 
     // Render-time scheduling: a post goes live between deploys, so these routes
     // must never be baked into static HTML (the layer prerenders with
     // crawlLinks in CI) nor held by a cache past the request. `/raw<prefix>/**`
-    // is Nuxt Content's raw-markdown route, which its llms module announces to
-    // the prerenderer (`x-nitro-prerender`) for EVERY post, scheduled ones
-    // included — a prerender 404 there would fail a CI build.
+    // (the raw-markdown route above) is linked from llms.txt; a post baked
+    // there would go stale, and a prerender 404 would fail a CI build.
     const rule = {
       prerender: false,
       headers: { 'cache-control': 'public, max-age=0, must-revalidate' },
@@ -92,6 +100,9 @@ export default defineNuxtModule<BlogModuleOptions>({
     nuxt.options.nitro.prerender.ignore = [
       ...(nuxt.options.nitro.prerender.ignore || []),
       new RegExp(`^(/raw)?${escaped}(/|$)`),
+      // Nuxt Content marks every collection's SQL dump `prerender: true`; a baked
+      // blog dump would sit in .output/public, served before any middleware runs.
+      /^\/__nuxt_content\/blog\//,
     ]
   },
 })

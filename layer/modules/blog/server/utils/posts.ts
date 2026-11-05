@@ -49,14 +49,3 @@ export async function hiddenPostPaths(event: H3Event, now = new Date()): Promise
   const rows = await blog(event).select('path', 'publishAt', 'draft').all()
   return new Set(rows.filter(row => !isLive(row, now)).map(row => row.path))
 }
-
-/** True when a post exists at `path` and is not live (also true when the lookup fails — fail closed). */
-export async function isHiddenPost(event: H3Event, path: string, now = new Date()): Promise<boolean> {
-  try {
-    const row = await blog(event).path(path).select('path', 'publishAt', 'draft').first()
-    return !!row && !isLive(row, now)
-  }
-  catch {
-    return true
-  }
-}

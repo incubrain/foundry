@@ -26,7 +26,15 @@ export default defineNitroPlugin((nitroApp) => {
     (nitroApp.hooks as unknown as { hook: (n: string, f: (...a: A) => unknown) => void }).hook(name, fn)
 
   // llms.txt — drop the link lines of posts that are not live.
-  on('llms:generate', async (event: H3Event, options: { sections: Section[] }) => {
+  on('llms:generate', async (event: H3Event, options: { sections: Section[], contentRawMarkdown?: false | { rewriteLLMSTxt?: boolean } }) => {
+    // The blog is out of Nuxt Content's raw route, so it links posts to their page;
+    // point them at the blog's own (live-only) raw route, as it does for pages.
+    if (options.contentRawMarkdown && options.contentRawMarkdown.rewriteLLMSTxt !== false) {
+      for (const link of options.sections.find(s => s.contentCollection === 'blog')?.links ?? []) {
+        const url = new URL(link.href, 'http://localhost')
+        link.href = link.href.replace(url.pathname, `/raw${url.pathname}.md`)
+      }
+    }
     const hidden = await hiddenFor(event)
     if (hidden.size === 0) return
     for (const section of options.sections) {

@@ -186,27 +186,38 @@ set the defaults for every tool call. Project `.mcp.json`:
 }
 ```
 
-## Leaks closed, and one that isn't
+## Leaks closed
 
-A scheduled post is in the repo and in the built content DB, so every surface that reads
-the DB directly needed a liveness filter:
+A scheduled post is in the repo and in the built content DB, so every surface that can read
+the DB needs a liveness filter. Each one filters the **row** it is about to return, never the
+request URL: Nitro routes many spellings of one path (percent-encoded, trailing slash,
+`/index`) to the same handler, so a URL pattern always misses one.
 
 | Surface | Handling |
 |---|---|
 | `/blog`, `/blog/<slug>`, `/blog/rss.xml` | filtered per request in JS |
-| `llms.txt` / `llms-full.txt` (auto-sections from page collections) | `server/plugins/discovery.ts` drops hidden posts' links and bodies |
-| `/raw/blog/<slug>.md` (Nuxt Content's raw route), `/blog/<slug>.md` | `server/middleware/guard.ts` returns 404 |
-| `/api/_foundry/content/page\|surround?collection=blog` | same guard |
+| `/raw/blog/<slug>.md` | the blog's own route (`server/routes/raw.md.get.ts`) serves live posts only; `blog` is in `llms.contentRawMarkdown.excludeCollections`, so Nuxt Content's raw route never sees the collection |
+| `/api/_foundry/content/page\|surround?collection=blog` | the handlers filter rows: a hidden post answers like a missing one, and `surround` drops hidden posts before picking neighbours |
+| `/__nuxt_content/blog/sql_dump.txt`, `/__nuxt_content/blog/query` | `server/middleware/content-guard.ts` returns 404 to every outside request, and the dump is never prerendered into `.output/public` |
+| `llms.txt` / `llms-full.txt` (auto-sections from page collections) | `server/plugins/discovery.ts` drops hidden posts' links and bodies, and links live posts to `/raw/blog/<slug>.md` |
 | sitemap | live posts are added through the `sitemap:input` hook; scheduled ones never are |
-| `markdown-rewrite` (`.md`, `Accept: text/markdown`) | queries the `pages` collection only, so it never serves blog posts; it steps aside for the blog prefix so `/raw/blog/<slug>.md` reaches Nuxt Content's raw route, which the guard gates |
+| `markdown-rewrite` (`.md`, `Accept: text/markdown`) | queries the `pages` collection only, and steps aside for the blog prefix |
 | MCP `list-pages` / `get-page` | `pages` collection only |
 
-**Residual leak:** Nuxt Content's own query endpoint (`/__nuxt_content/blog/query`) and its
-SQL dump (`/__nuxt_content/blog/sql_dump.txt`) can still return scheduled rows to anyone who
-asks for them — server-side `queryCollection` calls that same endpoint in-process, so it
-cannot be blocked without breaking every page. Scheduling
-is a visibility rule, **not secrecy** — do not put an embargoed secret in a scheduled post;
-keep it on an unmerged branch until it should be public.
+**How the content guard tells SSR from a visitor.** Server-side `queryCollection(event, 'blog')`
+reaches the dump and query endpoints through an in-process `event.$fetch`; the browser never
+needs them (blog pages read `/api/_foundry/blog/*`). The middleware marks every request it sees
+and lets a `/__nuxt_content/blog/*` request through only when its parent request carries the
+mark. That relies on a Nitro 2 internal (the local fetch passes the parent's `event.context` as
+`req.__unenv__`), so it fails closed: if an upgrade breaks it, blog pages stop rendering and
+nothing leaks. `playground/test/e2e/blog-liveness.e2e.spec.ts` pins both halves, along with
+every bypass URL from the 0.11.0 audit.
+
+**Still open.** A page that queries the blog collection in the browser (`queryCollection('blog')`,
+or `appConfig.content.searchable` including `blog`) gets a 404 instead of data. On the
+Cloudflare preset Nuxt Content ships each dump as a static asset, which no middleware can
+guard. Scheduling is a visibility rule, **not secrecy**: do not put an embargoed secret in a
+scheduled post; keep it on an unmerged branch until it should be public.
 
 Plugin order matters: `./modules/blog` must stay after `nuxt-llms` in
 `layer/nuxt.config.ts`, so its llms hooks run after Nuxt Content's.

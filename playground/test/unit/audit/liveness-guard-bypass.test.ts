@@ -1,53 +1,54 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest'
-import { guardTarget } from '@incubrain/foundry/modules/blog/server/utils/guard'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { mockNuxtImport } from '@nuxt/test-utils/runtime'
+import { HIDDEN, blogContentApp } from '../helpers/blog-content-app'
 
-// The blog guard pattern-matches the RAW request pathname, but Nitro's router
-// dispatches on the decoded path, and Nuxt Content's raw route strips a
-// trailing `/index`. Every case below reached a handler and returned 200 with
-// the scheduled post's full title + body on the built fixture (see
-// findings/liveness.md LIVE-1). The trailing-slash variants are covered by
-// sec-routes-guard-trailing-slash.test.ts; these are the other shapes.
-const Q_PAGE = { collection: 'blog', path: '/blog/scheduled-post' }
-const Q_SURROUND = { collection: 'blog', path: '/blog/live-post' }
+vi.mock('@nuxt/content/server', async () => (await import('../helpers/blog-content-app')).fakeContentServer)
+vi.mock('@nuxt/content/runtime', () => ({ decompressTree: (body: unknown) => body }))
+vi.mock('@nuxtjs/mdc/runtime', () => ({ stringifyMarkdown: async (body: unknown) => String(body) }))
+mockNuxtImport('useRuntimeConfig', () => () => ({ public: { foundryBlog: { prefix: '/blog' } } }))
 
-describe('liveness: blog guard bypass via encoding and path aliases', () => {
-  // audit: LIVE-1 guard matches the raw pathname, router the decoded one — remove .fails when fixed
-  it.fails('guards a percent-encoded ".md" suffix on the raw route', () => {
-    expect(guardTarget('/raw/blog/scheduled-post%2Emd', {}, '/blog')).toBe('/blog/scheduled-post')
+// The 0.11.0 guard pattern-matched the RAW request pathname, but h3 dispatches
+// on the decoded path, and Nuxt Content's raw route stripped a trailing `/index`.
+// Every URL below returned 200 with the scheduled post's title and body on the
+// built fixture (findings/liveness.md LIVE-1, product-validator-m0s.35). The
+// trailing-slash forms are in sec-routes-guard-trailing-slash.test.ts.
+let get: Awaited<ReturnType<typeof blogContentApp>>
+beforeAll(async () => {
+  get = await blogContentApp()
+})
+
+const PAGE = 'collection=blog&path=/blog/scheduled-post'
+
+describe('liveness: hidden posts stay hidden on every spelling the router accepts', () => {
+  it.each([
+    '/raw/blog/scheduled-post%2Emd',
+    '/%72aw/blog/scheduled-post.md',
+    '/raw/%62log/scheduled-post.md',
+    '/raw/blog/scheduled-post/index.md',
+    '/raw/blog/scheduled%2Dpost.md',
+  ])('raw markdown 404s: %s', async (path) => {
+    const res = await get(path)
+    expect(res.status).toBe(404)
+    expect(res.body).not.toMatch(HIDDEN)
   })
 
-  // audit: LIVE-1 guard matches the raw pathname, router the decoded one — remove .fails when fixed
-  it.fails('guards a percent-encoded "/raw" segment', () => {
-    expect(guardTarget('/%72aw/blog/scheduled-post.md', {}, '/blog')).toBe('/blog/scheduled-post')
+  it('a percent-encoded page endpoint answers like a missing post', async () => {
+    const res = await get(`/api/_foundry/content/%70age?${PAGE}`)
+    expect(res.status).toBe(204)
+    expect(res.body).not.toMatch(HIDDEN)
   })
 
-  // audit: LIVE-1 guard matches the raw pathname, router the decoded one — remove .fails when fixed
-  it.fails('guards a percent-encoded blog prefix', () => {
-    expect(guardTarget('/raw/%62log/scheduled-post.md', {}, '/blog')).toBe('/blog/scheduled-post')
+  it('a percent-encoded surround endpoint cannot walk to hidden posts', async () => {
+    const res = await get('/api/_foundry/content/%73urround?collection=blog&path=/blog/live-post&fields=title,draft,body')
+    expect(res.body).not.toMatch(HIDDEN)
+    // Starting the walk ON a hidden post is a 404, not a list of its neighbours.
+    expect((await get('/api/_foundry/content/surround?collection=blog&path=/blog/draft-post')).status).toBe(404)
   })
 
-  // audit: LIVE-1 guard matches the raw pathname, router the decoded one — remove .fails when fixed
-  it.fails('guards a percent-encoded content page endpoint', () => {
-    expect(guardTarget('/api/_foundry/content/%70age', Q_PAGE, '/blog')).toBe('/blog/scheduled-post')
-  })
-
-  // audit: LIVE-1 guard matches the raw pathname, router the decoded one — remove .fails when fixed
-  it.fails('denies a percent-encoded content surround endpoint', () => {
-    expect(guardTarget('/api/_foundry/content/%73urround', Q_SURROUND, '/blog')).toBe('deny')
-  })
-
-  // audit: LIVE-1 raw route serves /raw/blog/<slug>/index.md as /blog/<slug> — remove .fails when fixed
-  it.fails('names the path Nuxt Content will actually look up for /<slug>/index.md', () => {
-    // Nuxt Content's raw handler strips a trailing `/index`; the guard checks
-    // `/blog/scheduled-post/index`, finds no row, and lets the request through.
-    expect(guardTarget('/raw/blog/scheduled-post/index.md', {}, '/blog')).toBe('/blog/scheduled-post')
-  })
-
-  it('control: the canonical shapes are guarded', () => {
-    expect(guardTarget('/raw/blog/scheduled-post.md', {}, '/blog')).toBe('/blog/scheduled-post')
-    expect(guardTarget('/raw/blog/scheduled%2Dpost.md', {}, '/blog')).toBe('/blog/scheduled-post')
-    expect(guardTarget('/api/_foundry/content/page', Q_PAGE, '/blog')).toBe('/blog/scheduled-post')
-    expect(guardTarget('/api/_foundry/content/surround', Q_SURROUND, '/blog')).toBe('deny')
+  it('control: live posts and other collections are untouched', async () => {
+    expect((await get('/raw/%62log/live-post.md')).body).toContain('SECRET-LIVE-MARKER')
+    expect((await get('/api/_foundry/content/page?collection=blog&path=/blog/live-post')).body).toContain('SECRET-LIVE-MARKER')
+    expect((await get('/api/_foundry/content/page?collection=pages&path=/')).status).toBe(204)
   })
 })
