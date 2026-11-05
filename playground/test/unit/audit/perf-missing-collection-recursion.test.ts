@@ -62,11 +62,14 @@ describe('perf audit: an undefined content collection must not recurse into the 
     const definesAll = !!shippedConfig && ALWAYS_QUERIED.every(name =>
       new RegExp(`\\b${name}\\s*:\\s*defineCollection`).test(readFileSync(join(LAYER, shippedConfig), 'utf8')))
 
-    // Fix B: a shipped server handler/middleware that answers `/__nuxt_content/**` for
-    // collections the site does not define (404/empty) instead of letting it reach the renderer.
+    // Fix B: a shipped catch-all for `/__nuxt_content/<any collection>/query` (a route file
+    // under `__nuxt_content/[…]/` or a handler registered on a param/wildcard route) that
+    // answers 404 instead of letting it reach the renderer. A guard for one named collection
+    // (e.g. the blog's) does not count.
+    const catchAllRoute = /__nuxt_content\/(?:\[[^\]]+\]|:\w+|\*\*?)\/query/
     const guardsUnknown = files
       .filter(f => /^(?:server|modules\/[^/]+\/server)\//.test(f) || /^modules\/[^/]+\/index\.ts$/.test(f))
-      .some(f => /['"`]\/__nuxt_content\//.test(readFileSync(join(LAYER, f), 'utf8')))
+      .some(f => catchAllRoute.test(f) || catchAllRoute.test(readFileSync(join(LAYER, f), 'utf8')))
 
     expect(definesAll || guardsUnknown).toBe(true)
   })
