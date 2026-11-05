@@ -25,13 +25,16 @@ const blog = (event: H3Event) => queryCollection(event, 'blog' as keyof Collecti
 export const blogConfig = (event: H3Event) =>
   useRuntimeConfig(event).public.foundryBlog as BlogRuntimeConfig
 
+// Only when the site shows it: a collection declared without `readTime` has no such column.
+const listFields = (event: H3Event) => blogConfig(event).readTime ? [...LIST_FIELDS, 'readTime'] : LIST_FIELDS
+
 const stamp = (post: Row) => parsePublishAt(post.publishAt)?.getTime() ?? 0
 
 const toSummary = ({ draft: _draft, ...post }: Row): BlogPostSummary => post
 
 /** Live posts, newest first. */
 export async function queryLivePosts(event: H3Event, now = new Date()): Promise<BlogPostSummary[]> {
-  const rows = await blog(event).select(...LIST_FIELDS).all()
+  const rows = await blog(event).select(...listFields(event)).all()
   return rows.filter(row => isLive(row, now)).sort((a, b) => stamp(b) - stamp(a)).map(toSummary)
 }
 

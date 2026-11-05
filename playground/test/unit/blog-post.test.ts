@@ -6,6 +6,7 @@ import {
   parsePost,
   parsePublishAt,
   postState,
+  readMinutes,
   renderPost,
   slugify,
   validatePostInput,
@@ -163,5 +164,24 @@ describe('validatePostInput', () => {
       expect(r.ok).toBe(false)
       if (!r.ok) expect(r.message.length).toBeGreaterThan(0)
     }
+  })
+})
+
+describe('readMinutes', () => {
+  const words = (n: number) => Array.from({ length: n }, (_, i) => `word${i}`).join(' ')
+
+  it('rounds up at 230 words a minute and never says 0', () => {
+    expect(readMinutes('')).toBe(1)
+    expect(readMinutes(words(230))).toBe(1)
+    expect(readMinutes(words(231))).toBe(2)
+    expect(readMinutes(words(920))).toBe(4)
+    expect(readMinutes(words(100), 50)).toBe(2)
+  })
+
+  it('skips the frontmatter and link URLs, keeps link text', () => {
+    const fm = `---\ntitle: ${words(500)}\n---\n`
+    expect(readMinutes(`${fm}${words(230)}`)).toBe(1)
+    const link = '[read this](https://example.com/a/very/long/path/with/many/segments/in/it/to/count) '
+    expect(readMinutes(link.repeat(115))).toBe(1)
   })
 })

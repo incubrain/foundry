@@ -69,6 +69,7 @@ export function parsePublishAt(value: unknown): Date | null
 export function postState(fm: PostLiveness | null | undefined, now?: Date | number | string): PostState
 export function isLive(fm: PostLiveness | null | undefined, now?: Date | number | string): boolean
 export function slugify(title: string): string
+export function readMinutes(text: string, wordsPerMinute?: number): number
 export function renderPost(post: Post): string
 export function parsePost(text: string): Post
 export function postInputSchema(): z.ZodObject<z.ZodRawShape>

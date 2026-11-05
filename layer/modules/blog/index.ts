@@ -1,4 +1,5 @@
 import {
+  addComponent,
   addImports,
   addServerHandler,
   addServerPlugin,
@@ -7,9 +8,18 @@ import {
   extendPages,
 } from '@nuxt/kit'
 import { defu } from 'defu'
+import { readMinutes } from './core/post.mjs'
 import type { BlogModuleOptions, BlogRuntimeConfig } from './runtime/types'
 
-const DEFAULTS = { enabled: false, prefix: '/blog', title: 'Blog' }
+const DEFAULTS = {
+  enabled: false,
+  prefix: '/blog',
+  title: 'Blog',
+  readTime: false,
+  postImage: false,
+  readingWidth: '',
+  typography: false,
+}
 
 export default defineNuxtModule<BlogModuleOptions>({
   meta: {
@@ -26,8 +36,15 @@ export default defineNuxtModule<BlogModuleOptions>({
 
     const resolver = createResolver(import.meta.url)
     const prefix = `/${blog.prefix.replace(/^\/+|\/+$/g, '')}`
-    const runtime: BlogRuntimeConfig = { prefix, title: blog.title }
+    const { title, readTime, postImage, readingWidth, typography } = blog
+    const runtime: BlogRuntimeConfig = { prefix, title, readTime, postImage, readingWidth, typography }
     nuxt.options.runtimeConfig.public.foundryBlog = runtime
+
+    // Read time, once per post at build (the list endpoint never loads bodies).
+    // A `readTime` the post sets itself wins.
+    nuxt.hook('content:file:afterParse', ({ file, content, collection }) => {
+      if (collection.name === 'blog') content.readTime ??= readMinutes(file.body)
+    })
 
     // Pages: the list and one post. More specific than the catch-all, so they win.
     extendPages((pages) => {
@@ -41,6 +58,12 @@ export default defineNuxtModule<BlogModuleOptions>({
       { name: 'useBlogPost', from: resolver.resolve('./runtime/composables/useBlogPosts') },
       { name: 'useBlogSeo', from: resolver.resolve('./runtime/composables/useBlogSeo') },
     ])
+    // Extension points: empty by default. A site ends every post (or the list)
+    // with its own markup by defining a component of the same name; any app or
+    // layer component outranks priority -1.
+    for (const name of ['BlogPostAfter', 'BlogIndexAfter']) {
+      addComponent({ name, filePath: resolver.resolve(`./runtime/components/${name}.vue`), priority: -1 })
+    }
 
     // Server: data endpoints, the feed, the leak guard, and the llms/sitemap filter.
     addServerHandler({ route: '/api/_foundry/blog/posts', method: 'get', handler: resolver.resolve('./server/api/posts.get.ts') })
@@ -73,4 +96,4 @@ export default defineNuxtModule<BlogModuleOptions>({
   },
 })
 
-export type { BlogModuleOptions, BlogOptions, BlogPost, BlogPostSummary } from './runtime/types'
+export type { BlogCopy, BlogModuleOptions, BlogOptions, BlogPost, BlogPostSummary } from './runtime/types'

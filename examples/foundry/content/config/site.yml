@@ -8,3 +8,16 @@ socials:
   x: https://x.com/DrewMacGibbon
   youtube: https://www.youtube.com/@DrewMacGibbon
   github: https://github.com/incubrain/foundry
+blog:
+  eyebrow: Blog
+  heading: Notes from building Foundry
+  description: How the layer works, why it is built the way it is, and what it measures.
+  empty: Nothing here yet. The first post is on its way.
+  types:
+    scheduling: How it works
+    release: Releases
+  pillars:
+    blog: The blog module
+  author:
+    name: Foundry
+    avatar: /favicon-96x96.png

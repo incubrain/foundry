@@ -393,6 +393,50 @@
 }
 
 /* ============================================================================
+   READING TYPOGRAPHY
+   The blog post body when a site sets `foundry.blog.typography: true`.
+   In the utilities layer on purpose: `.foundry-reading p` (0,1,1) outranks
+   Nuxt UI's prose utilities (0,1,0), while a site's own scoped utilities such
+   as `[.prose_&]:my-8` (0,2,0) still win. Tune with the custom properties.
+   ============================================================================ */
+
+@layer utilities {
+  .foundry-reading {
+    font-size: var(--foundry-reading-size, 1.1875rem);
+    line-height: var(--foundry-reading-leading, 1.75);
+    color: var(--foundry-reading-color, var(--ui-text-toned));
+  }
+
+  .foundry-reading p,
+  .foundry-reading li {
+    line-height: inherit;
+  }
+
+  .foundry-reading p,
+  .foundry-reading ul,
+  .foundry-reading ol {
+    margin-block: var(--foundry-reading-gap, 1.625rem);
+  }
+
+  .foundry-reading h2 {
+    margin-top: 3.125rem;
+    margin-bottom: var(--foundry-reading-gap, 1.625rem);
+    font-size: 1.75rem;
+    line-height: 1.3;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+
+  .foundry-reading h3 {
+    margin-top: 2.5rem;
+    margin-bottom: 1rem;
+    font-size: 1.375rem;
+    line-height: 1.35;
+    font-weight: 600;
+  }
+}
+
+/* ============================================================================
    BASE STYLES
    ============================================================================ */
 

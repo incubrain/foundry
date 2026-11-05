@@ -39,6 +39,8 @@ export default defineNuxtModule({
       conditions: ['style'],
     })
     const layerDir = resolver.resolve('../app')
+    // The blog module's pages and components live outside app/ (product-validator-2su).
+    const blogRuntimeDir = resolver.resolve('./blog/runtime')
     const imports = [tailwindPath, uiPath, resolver.resolve('../app/assets/main.css')]
 
     // `write: true` is load-bearing in dev: without it the template exists only in
@@ -53,6 +55,7 @@ export default defineNuxtModule({
 
 @source "${contentDir.replace(/\\/g, '/')}/**/*";
 @source "${layerDir.replace(/\\/g, '/')}/**/*";
+@source "${blogRuntimeDir.replace(/\\/g, '/')}/**/*";
 @source "../../app.config.ts";`
       },
     })

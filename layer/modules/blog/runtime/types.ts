@@ -15,6 +15,8 @@ export interface BlogPostSummary {
   author?: string
   tags?: string[]
   image?: BlogImage
+  /** Whole minutes to read; computed at build unless the post sets it. */
+  readTime?: number
 }
 
 /** A live post with its parsed body, ready for `<ContentRenderer>`. */
@@ -30,6 +32,14 @@ export interface BlogOptions {
   prefix?: string
   /** Heading and feed title of the list page. */
   title?: string
+  /** Show "N min read" on the list cards and the post byline. */
+  readTime?: boolean
+  /** Render `post.image` as a 16:9 header image (max 1040px) above the post body. */
+  postImage?: boolean
+  /** Width of the post body column as a CSS length (e.g. `680px`); unset keeps `max-w-3xl`. */
+  readingWidth?: string
+  /** Style the post body as a reading column (size, leading, rhythm). */
+  typography?: boolean
 }
 
 export interface BlogModuleOptions {
@@ -40,4 +50,22 @@ export interface BlogModuleOptions {
 export interface BlogRuntimeConfig {
   prefix: string
   title: string
+  readTime: boolean
+  postImage: boolean
+  readingWidth: string
+  typography: boolean
+}
+
+/** The `blog` group of `content/config/site.yml` — the blog pages' copy. */
+export interface BlogCopy {
+  eyebrow?: string
+  heading?: string
+  description?: string
+  empty?: string
+  /** Post tag → label; also renders the type filter on the list. */
+  types?: Record<string, string>
+  pillars?: Record<string, string>
+  allLabel?: string
+  filterLabel?: string
+  author?: { name: string, avatar?: string }
 }

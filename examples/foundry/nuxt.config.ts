@@ -33,8 +33,16 @@ export default defineNuxtConfig({
   },
 
   // Scheduled blog: /blog + /blog/<slug>, posts live at their publishAt.
+  // The page copy and tag labels live in content/config/site.yml (`blog:`);
+  // app/components/Blog{Post,Index}After.vue end every post and the list.
   foundry: {
-    blog: { enabled: true },
+    blog: {
+      enabled: true,
+      readTime: true,
+      postImage: true,
+      readingWidth: '680px',
+      typography: true,
+    },
   },
 
   llms: {

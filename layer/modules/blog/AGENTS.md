@@ -9,12 +9,15 @@ layer/modules/blog/
 ├── index.ts                         # Module: pages, endpoints, guard, routeRules (off unless foundry.blog.enabled)
 ├── README.md                        # User documentation (setup, bin, MCP, leaks)
 ├── core/
-│   ├── post.mjs / post.d.mts        # PURE: postState, isLive, slugify, renderPost, parsePost, validatePostInput
+│   ├── post.mjs / post.d.mts        # PURE: postState, isLive, slugify, readMinutes, renderPost, parsePost, validatePostInput
 │   ├── store.mjs                    # Node-only: files + git (list/get/upsert/schedule/unpublish)
 │   └── mcp.mjs                      # Stdio MCP server over the store
 ├── runtime/
 │   ├── types.ts
-│   ├── composables/                 # useBlogPosts, useBlogPost, useBlogSeo
+│   ├── composables/                 # useBlogPosts, useBlogPost, useBlogCopy (site.yml `blog:`), useBlogSeo
+│   ├── utils/meta.ts                # PURE: postType, postLabels, cardMeta, longDate, readTimeLabel
+│   ├── components/                  # BlogPostHeader, BlogByline, BlogPostCards, BlogTypeFilter (imported);
+│   │                                #   BlogPostAfter, BlogIndexAfter (registered at priority -1: sites override by name)
 │   └── pages/                       # BlogIndex.vue, BlogPost.vue (≤50 lines each)
 └── server/
     ├── api/                         # posts.get.ts, post.get.ts → /api/_foundry/blog/*
@@ -41,6 +44,9 @@ layer/bin/foundry-blog.mjs           # The bin (plain ESM — it runs from node_
 
 ## How to Modify
 
+- **New page copy or label:** add it to the `blog` group of `baseConfigSchema`
+  (`layer/content.collections.ts`) and `BlogCopy` (`runtime/types.ts`); unset must render
+  as before. Switches (not words) go in `BlogOptions` + `DEFAULTS` (`index.ts`).
 - **New frontmatter field:** add to `baseBlogSchema` (`layer/content.collections.ts`),
   `postInputSchema` + `KEY_ORDER` + `post.d.mts` (`core/post.mjs`), then use it in the pages.
 - **New leak surface:** add the request shape to `server/utils/guard.ts` (with a test in

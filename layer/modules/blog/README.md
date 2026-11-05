@@ -41,7 +41,78 @@ collection name must be `blog`, and its `prefix` must equal `foundry.blog.prefix
 |---|---|---|
 | `foundry.blog.enabled` | `false` | Register pages, endpoints, feed and guards |
 | `foundry.blog.prefix` | `'/blog'` | URL prefix for the list and posts |
-| `foundry.blog.title` | `'Blog'` | List page heading and feed title |
+| `foundry.blog.title` | `'Blog'` | List page title and feed title; the `<h1>` unless `blog.heading` is set |
+| `foundry.blog.readTime` | `false` | Show "N min read" on list cards and the post byline |
+| `foundry.blog.postImage` | `false` | Render `image` as a 16:9 header image (max 1040px) between header and body |
+| `foundry.blog.readingWidth` | unset (`max-w-3xl`) | Post body column width, any CSS length (e.g. `'680px'`) |
+| `foundry.blog.typography` | `false` | Reading typography on the post body (19px / 1.75, paragraph rhythm, h2/h3) |
+
+Every option below is opt-in: a site that sets none of them renders exactly as before.
+
+## Page copy and labels (`content/config/site.yml`)
+
+The words on the blog pages are content, not config. Put them under `blog:` in the
+`config` collection's `site.yml` (part of `baseConfigSchema`; every key is optional):
+
+```yaml
+blog:
+  eyebrow: Writing                     # small line above the /blog <h1>
+  heading: What I see coming.          # the /blog <h1> (default: foundry.blog.title)
+  description: Essays and guides.      # under the <h1>; also the page's meta description
+  empty: Nothing here yet.             # shown when no post (of the picked type) is live
+  types:                               # post tag → label: renders the type filter on /blog
+    opinion: Opinion
+    guide: Workflow guides
+  pillars:                             # post tag → label
+    ai-founder: The AI founder
+  allLabel: All                        # the filter's first button (default 'All')
+  filterLabel: Filter posts by type    # the filter group's aria-label (default shown)
+  author:                              # turns on the post byline
+    name: Jane Doe
+    avatar: /images/jane.jpg           # shown on posts by this author
+```
+
+What each key drives:
+
+- **Type filter** (`types`): `aria-pressed` toggle buttons above the list. A post's type is
+  its first tag that `types` labels.
+- **Card meta**: with `types`/`pillars` labels or `readTime`, a card's date line becomes
+  `Type · Pillar · 5 November 2026 · 4 min read` (dates follow Nuxt UI's locale).
+- **Post eyebrow**: with a type or pillar label, the post headline reads `Type · Pillar` and
+  links back to the list; the date moves into the byline.
+- **Byline**: `[avatar] Name · date · N min read` under the post description, when
+  `author` is set, a label eyebrow took the date's place, or `readTime` is on. The name is
+  the post's `author`, else `blog.author.name`.
+
+**Read time** is computed once per post at build (`ceil(words / 230)`, at least 1) and
+stored as `readTime`; a post that sets `readTime` in frontmatter keeps its own value.
+
+## Extension points
+
+Two empty components a site overrides by defining a component with the same name (any
+app or layer component outranks the module's):
+
+| Component | Props | Rendered |
+|---|---|---|
+| `BlogPostAfter` | `post` | After every post body, full width — e.g. a footer every post ends with |
+| `BlogIndexAfter` | `posts` | After the list — e.g. "Subscribe by RSS" |
+
+```vue
+<!-- app/components/BlogPostAfter.vue -->
+<script setup lang="ts">
+import type { BlogPost } from '@incubrain/foundry/modules/blog/index'
+defineProps<{ post: BlogPost }>()
+</script>
+
+<template>
+  <p class="mx-auto max-w-170">Thanks for reading.</p>
+</template>
+```
+
+Each page's root carries `data-foundry-blog="index"` or `"post"`, so a site can scope
+theming (`in-data-[foundry-blog=post]:…`) instead of telling the pages apart by markup.
+The reading typography reads `--foundry-reading-size`, `--foundry-reading-leading`,
+`--foundry-reading-gap` and `--foundry-reading-color`.
 
 ## Scheduling semantics
 

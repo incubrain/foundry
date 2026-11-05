@@ -10,6 +10,30 @@ export const baseConfigSchema = z.object({
     mission: z.string(),
   }),
   socials: z.record(z.string(), z.string()).optional(),
+  // Copy for the blog module's pages (product-validator-2su). Every key is
+  // optional; an unset key renders the page exactly as before it existed.
+  blog: z
+    .object({
+      eyebrow: z.string().optional(),
+      // The /blog <h1>; `foundry.blog.title` when unset.
+      heading: z.string().optional(),
+      description: z.string().optional(),
+      // Shown when no post (or none of the filtered type) is live.
+      empty: z.string().optional(),
+      // Post tag → label. `types` also renders the filter on /blog.
+      types: z.record(z.string(), z.string()).optional(),
+      pillars: z.record(z.string(), z.string()).optional(),
+      allLabel: z.string().optional(),
+      filterLabel: z.string().optional(),
+      // Turns on the post byline; the avatar shows on this author's posts.
+      author: z
+        .object({
+          name: z.string(),
+          avatar: property(z.string().optional()).editor({ input: 'media' }),
+        })
+        .optional(),
+    })
+    .optional(),
 })
 
 export const baseFaqSchema = z.object({
@@ -94,6 +118,8 @@ export const baseBlogSchema = z.object({
     .optional(),
   // Producer record id, e.g. `polaris:article/<id>` — links a post back to its source.
   source: z.string().optional(),
+  // Whole minutes; computed at build by the blog module unless set here.
+  readTime: z.number().optional(),
 })
 
 // Reusable navigation link schema

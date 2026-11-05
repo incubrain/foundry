@@ -74,6 +74,15 @@ export function slugify(title) {
     .replace(/-+$/, '')
 }
 
+/** Whole minutes to read a post's file text (frontmatter and link URLs skipped), at least 1. */
+export function readMinutes(text, wordsPerMinute = 230) {
+  const body = String(text ?? '')
+    .replace(/^\uFEFF?---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/, '')
+    .replace(/\]\([^)]*\)/g, ']')
+  const words = body.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu)?.length ?? 0
+  return Math.max(1, Math.ceil(words / wordsPerMinute))
+}
+
 function trimBody(body) {
   return String(body ?? '').replace(/\r\n?/g, '\n').replace(/^\n+/, '').replace(/\s+$/, '')
 }

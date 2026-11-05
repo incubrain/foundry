@@ -7,6 +7,9 @@ author: Foundry
 tags:
   - blog
   - scheduling
+image:
+  src: /images/updates/foundry-v0.3.0.jpg
+  alt: Foundry release card
 source: example:article/live-sample
 ---
 

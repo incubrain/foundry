@@ -31,6 +31,10 @@ Optional peer dependencies, added in your own app when you want them: `nuxt-stud
 (visual content editing), `@iconify-json/lucide` and `@iconify-json/simple-icons` (icon
 sets), `better-sqlite3`.
 
+The layer's dev tooling (`@nuxt/eslint`, `@compodium/nuxt`, `@nuxt/hints`) and
+`@nuxt/test-utils/module` load only when your app has them installed, so `nuxt dev` runs
+with just `@incubrain/foundry` and `nuxt`.
+
 ## Styling
 
 The layer compiles Tailwind once per site. Its generated entry (`.nuxt/docus.css`)
@@ -201,6 +205,17 @@ events: {
 
 Signal rows are held in `useStorage('signals')` — memory by default. Mount
 `nitro.storage.signals` to an fs or KV driver to survive restarts.
+
+```ts
+// app.config.ts
+content: {
+  decorateInternalLinks: false, // plain internal Markdown links: no file icon, no hover preview
+},
+```
+
+The blog module's options (`foundry.blog.*`, the `blog:` copy in `site.yml`, and the
+`BlogPostAfter` / `BlogIndexAfter` extension components) are in
+[modules/blog/README.md](modules/blog/README.md).
 
 ## Not included
 
