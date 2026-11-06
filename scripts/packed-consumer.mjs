@@ -7,6 +7,7 @@
 // a draft and a scheduled post), runs `nuxt build`, and checks the prerendered /llms.txt and
 // /llms-full.txt. Installed from a tarball, Nitro registers the layer's plugins in a different
 // order than in the workspace (product-validator-m0s.45), so the workspace tests cannot see this.
+// First prepares a second consumer that locks an older @nuxt/content (product-validator-m0s.47).
 // Setup steps stop at the first failure; every output check is then reported with expected vs
 // actual. Exit 1 on any fail. A temp work dir is removed on success unless --keep; a --dir is kept.
 
@@ -57,18 +58,38 @@ if (!tarball) {
   process.exit(1)
 }
 
-// 2. A blog consumer shaped like drewmacgibbon.com: extends the layer, blog on, hoisted install.
+const consumerPackage = (name, extraDependencies = {}) => JSON.stringify({
+  name,
+  private: true,
+  type: 'module',
+  dependencies: {
+    '@incubrain/foundry': `file:${join(packDir, tarball)}`,
+    'nuxt': JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).dependencies.nuxt,
+    ...extraDependencies,
+  },
+}, null, 2)
+const writeConsumer = (dir, consumerFiles) => {
+  for (const [file, body] of Object.entries(consumerFiles)) {
+    mkdirSync(dirname(join(dir, file)), { recursive: true })
+    writeFileSync(join(dir, file), body)
+  }
+}
+
+// 2. A consumer locking an older @nuxt/content, as incubrain-website does: two copies are installed
+// and Nuxt runs the site's. Preparing it loads the layer's content.config.ts, which has to work
+// through that same copy. Strict install, so the layer keeps its own copy.
+const locked = join(work, 'consumer-locked')
+writeConsumer(locked, {
+  'package.json': consumerPackage('foundry-packed-consumer-locked', { '@nuxt/content': '3.12.0' }),
+  'nuxt.config.ts': `export default defineNuxtConfig({\n  extends: ['@incubrain/foundry'],\n})\n`,
+})
+step('install locked consumer', 'pnpm', ['install', '--prefer-offline'], locked, 'locked-install.log')
+step('nuxt prepare, site locks an older @nuxt/content', 'pnpm', ['exec', 'nuxt', 'prepare'], locked, 'locked-prepare.log')
+
+// 3. A blog consumer shaped like drewmacgibbon.com: extends the layer, blog on, hoisted install.
 const site = join(work, 'consumer')
 const files = {
-  'package.json': JSON.stringify({
-    name: 'foundry-packed-consumer',
-    private: true,
-    type: 'module',
-    dependencies: {
-      '@incubrain/foundry': `file:${join(packDir, tarball)}`,
-      'nuxt': JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).dependencies.nuxt,
-    },
-  }, null, 2),
+  'package.json': consumerPackage('foundry-packed-consumer'),
   '.npmrc': 'shamefully-hoist=true\n',
   'nuxt.config.ts': `export default defineNuxtConfig({\n  extends: ['@incubrain/foundry'],\n  foundry: { blog: { enabled: true } },\n})\n`,
   'content.config.ts': [
@@ -88,16 +109,13 @@ for (const [kind, { slug, front }] of Object.entries(POSTS)) {
   const marker = `PACKED-${kind.toUpperCase()}`
   files[`content/blog/${slug}.md`] = `---\ntitle: ${marker}-TITLE\ndescription: ${marker}-DESCRIPTION\n${front}\n---\n\n${marker}-BODY\n`
 }
-for (const [file, body] of Object.entries(files)) {
-  mkdirSync(dirname(join(site, file)), { recursive: true })
-  writeFileSync(join(site, file), body)
-}
+writeConsumer(site, files)
 
-// 3. Install and build.
+// 4. Install and build.
 step('install tarball', 'pnpm', ['install', '--prefer-offline'], site, 'install.log')
 step('nuxt build', 'pnpm', ['exec', 'nuxt', 'build'], site, 'build.log')
 
-// 4. Check the prerendered files.
+// 5. Check the prerendered files.
 const read = (name) => {
   const file = join(site, '.output/public', name)
   return existsSync(file) ? readFileSync(file, 'utf8') : null
