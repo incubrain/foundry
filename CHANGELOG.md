@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.11.0](https://github.com/incubrain/foundry/compare/v0.10.0...v0.11.0) (2026-11-06)
+
+### Features
+
+* **blog:** page copy, type filter, card meta, read time, byline, header image, reading column, extension points (product-validator-2su) ([d42021f](https://github.com/incubrain/foundry/commit/d42021f4672115955feaa23271447f2ec728d7a1))
+* **content:** let a site opt out of internal-link decoration (product-validator-2su.11) ([afc6eca](https://github.com/incubrain/foundry/commit/afc6eca9f389ad4896623b26085640c92ab1078d))
+
+### Bug Fixes
+
+* **blog:** add the llms hooks on the first request so drafts stay out of llms.txt in an installed layer (product-validator-m0s.45) ([f9a6b4c](https://github.com/incubrain/foundry/commit/f9a6b4caefe0a7ca2284da02365cb48a985cc308))
+* **blog:** stop drafts and scheduled posts leaking through the content API, /raw and Nuxt Content's own endpoints (product-validator-m0s.35, product-validator-m0s.36) ([6462107](https://github.com/incubrain/foundry/commit/64621075c013595da8f0771dbf6ed923bb66d55f))
+* **content:** apply blog liveness in the content API only when the blog module is on (product-validator-m0s.35) ([aa504b0](https://github.com/incubrain/foundry/commit/aa504b066c43c34dc57e37ede6221063e29b2c54))
+* **events:** cap request bodies and stored field sizes on the webhook and MCP signal capture (product-validator-m0s.37) ([8158c97](https://github.com/incubrain/foundry/commit/8158c973890e3786c55e18972eecd714e34fa424))
+* **events:** stream the ingest body through the cap and bound webhook form keys (product-validator-m0s.37) ([755b932](https://github.com/incubrain/foundry/commit/755b9328acc66ae3304d748a53d10dea4ba7d19d))
+* **layer:** don't link-check the /mcp endpoint (product-validator-4n6.11) ([e561b24](https://github.com/incubrain/foundry/commit/e561b24bf508c4dec6d1d1a4bc326ff354e1b8cf))
+* **layer:** don't prerender the /mcp endpoint (product-validator-4n6.11) ([260eedc](https://github.com/incubrain/foundry/commit/260eedc3579a3249f8bed78bc21914175603dbde))
+* **layer:** load collections through the @nuxt/content copy Nuxt runs (product-validator-m0s.47) ([baee287](https://github.com/incubrain/foundry/commit/baee287ec518e9e473e0389f768e45fd67fe4fc1))
+* **layer:** load dev tooling only when the consumer has it installed (product-validator-bl0) ([5c66280](https://github.com/incubrain/foundry/commit/5c662800670a8c07c43812283453512d0a2c7166))
+* **layer:** publish the manifest npm would otherwise correct (product-validator-mol-6ne) ([506c474](https://github.com/incubrain/foundry/commit/506c4749c9c37701630f2e71e1dd1c25572b1dde))
+* **layer:** render the og card logo from its public path (product-validator-4n6.11) ([228ce8f](https://github.com/incubrain/foundry/commit/228ce8f31ade20eb90a72c0018d58e9fde9b9b92))
+* **layer:** ship content.config.ts so a bare consumer cannot recurse into the SSR renderer (product-validator-2su.13) ([45ea185](https://github.com/incubrain/foundry/commit/45ea185ab005cced682d24efb8fede7ef2d58f74))
+* **og-image:** depend on satori and @resvg/resvg-js (product-validator-2su.12) ([5f13fb4](https://github.com/incubrain/foundry/commit/5f13fb4465fa6c91cb370d45ca51830f97b5e0d6))
+* **og-image:** render the page's title and description on the landing card (product-validator-2su.15) ([3b7e01d](https://github.com/incubrain/foundry/commit/3b7e01d82c18aa3b9e102b5bb8b4d87fad5327d1))
+* **server:** install AsyncLocalStorage at Nitro startup so an island request first cannot break SSR (product-validator-m0s.41) ([d008ed9](https://github.com/incubrain/foundry/commit/d008ed9e8ad9607e2f189bbc760ea2022be13215))
+
 ## [0.10.0](https://github.com/incubrain/foundry/compare/v0.9.0...v0.10.0) (2026-10-26)
 
 ### Features
