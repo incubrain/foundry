@@ -114,3 +114,22 @@ jobs:
           name: build-logs-${{ matrix.app }}
           path: logs/
           retention-days: 7
+
+  # Production-build SEO smoke (product-validator-2q0). Builds the playground,
+  # serves .output and asserts /render-seo-meta carries exactly one description
+  # and one og:description with the sentinel values its useSeoMeta call sets.
+  # `nuxt dev` cannot see the two-unhead-majors bug this guards against.
+  seo-smoke:
+    needs: [quality, test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: npx nuxt prepare layer
+      - run: npx nuxt build playground
+      - run: pnpm run smoke:seo
