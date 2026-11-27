@@ -59,6 +59,14 @@ pnpm smoke:browser https://foundry.incubrain.org --max-routes=5
 - Page GETs still reach the site, and the server records a `page_request` row for each. See
   "UA classification" below.
 
+**Production SEO meta** — `nuxt build playground && pnpm smoke:seo` boots the built `.output` and
+asserts that `/render-seo-meta` has exactly one `description` and one `og:description`, carrying the
+sentinel values in `playground/seo-smoke.json`. Two unhead majors in a tree (Nuxt < 4.5 ships
+`@unhead/vue` 2) drop `useSeoMeta` output in the production server bundle. `nuxt dev` cannot show it,
+a prerendered route never runs that bundle (the script refuses one), and `@nuxtjs/seo` back-fills
+`site.description`, so a plain "has a description" check can pass on a broken build
+(product-validator-2q0).
+
 ## Reading the HTTP report
 
 `logs/smoke/http-<host>-<ts>.json`: one entry per check with `status`, `expected`, `actual`, `ms`.

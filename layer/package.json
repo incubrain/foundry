@@ -92,7 +92,7 @@
     "@iconify-json/lucide": "*",
     "@iconify-json/simple-icons": "*",
     "better-sqlite3": "12.x",
-    "nuxt": "4.x",
+    "nuxt": "^4.5.0",
     "nuxt-studio": "^1.2.0"
   },
   "peerDependenciesMeta": {

@@ -33,7 +33,8 @@
     "test:e2e": "pnpm --dir playground run test:e2e",
     "smoke": "node scripts/smoke.mjs",
     "smoke:browser": "node scripts/browser-smoke.mjs",
-    "smoke:packed": "node scripts/packed-consumer.mjs"
+    "smoke:packed": "node scripts/packed-consumer.mjs",
+    "smoke:seo": "node scripts/seo-smoke.mjs playground /render-seo-meta --expect playground/seo-smoke.json"
   },
   "dependencies": {
     "@nuxt/eslint": "^1.17.0",
