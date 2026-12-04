@@ -57,3 +57,5 @@
 sync.remote: "git+https://github.com/incubrain/foundry.git"
 export:
     auto: true
+audit:
+    enabled: true
