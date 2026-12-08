@@ -201,6 +201,11 @@ external tools for these.
   same grouping is what `visitor.subclass` reports on every row
   (`search` / `live-user-fetch` / `training` / `automation`), additive to the unchanged
   `visitor.class` enum.
+- Discovery defaults (`product-validator-2z0`): `config/site.yml` business facts + `kind`
+  drive the core schema graph (`useOrganizationSchema`, `useArticleSchema`,
+  `useBreadcrumbItems`), `BookingLink`, the `booking_click` Site Event and the
+  `foundry-launch-check` bin (`layer/shared/launch-check.ts`). Referrer hosts live in
+  `layer/shared/referrers.ts`; IndexNow is the opt-in `layer/modules/indexnow`.
 - Monitorability: `GET /api/_health` (`layer/server/api/_health.get.ts`) gives external
   monitors (Polaris) an unauthenticated liveness+identity check — `{ ok, service, version,
   siteId, timestamp, buildId, signals: { driver, epoch } }`, `no-store`, no per-request

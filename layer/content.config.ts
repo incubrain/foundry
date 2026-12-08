@@ -6,6 +6,7 @@ import {
   baseConfigSchema,
   baseFaqSchema,
   baseTeamSchema,
+  contentSitemapField,
 } from './content.collections'
 
 const { options } = useNuxt()
@@ -29,7 +30,12 @@ export default defineContentConfig({
           cwd,
         },
       ],
-      schema: basePageSchema,
+      // `sitemap` opts the collection into @nuxtjs/sitemap's content source;
+      // `onUrl` sets lastmod from frontmatter `updated ?? date`
+      // (product-validator-j9u.3) — never the build time.
+      schema: basePageSchema.extend({
+        sitemap: contentSitemapField('pages'),
+      }),
     }),
 
     // FAQ data
