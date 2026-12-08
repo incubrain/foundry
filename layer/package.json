@@ -35,6 +35,7 @@
     "modules/blog/core",
     "modules/blog/runtime",
     "modules/blog/server",
+    "modules/content-source",
     "modules/markdown-rewrite",
     "modules/events/index.ts",
     "modules/events/runtime",
