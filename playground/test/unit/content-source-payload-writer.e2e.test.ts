@@ -52,6 +52,10 @@ describe.skipIf(!URL_)('payload writer against a local CMS', () => {
     const site = await (await fetch(`${URL_}/api/posts?where[slug][equals]=${slug}&depth=0`)).json()
     expect(site.docs.map((d: { title: string }) => d.title)).toEqual(['Foundry e2e, take two'])
 
+    const listed = await agent.list()
+    expect(listed.posts.find((p: { slug: string }) => p.slug === slug)).toMatchObject({ state: 'published', live: true, publishAt: live.publishedAt })
+    expect(listed.posts[0]).not.toHaveProperty('previewUrl')
+
     const down = await publisher.unpublish(slug)
     expect(down).toMatchObject({ state: 'draft', live: false })
     expect(await code(publisher.status(`${slug}-missing`))).toBe('no-post')

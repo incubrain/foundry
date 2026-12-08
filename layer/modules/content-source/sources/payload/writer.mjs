@@ -12,6 +12,17 @@ import { BlogError } from '../../../blog/core/errors.mjs'
 const TIMEOUT_MS = 15_000
 const REFUSALS = new Set(['invalid', 'no-post', 'record-dirty', 'unauthorized'])
 
+/** The key travels in a header: https, or http to this machine only. */
+function isSafeOrigin(base) {
+  try {
+    const url = new URL(base)
+    return url.protocol === 'https:' || (url.protocol === 'http:' && /^(?:localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/.test(url.hostname))
+  }
+  catch {
+    return false
+  }
+}
+
 /**
  * @param {Record<string, string | undefined>} env usually process.env
  * @param {{ fetch?: typeof fetch }} [deps] injectable fetch (tests)
@@ -25,6 +36,7 @@ export function createWriter(env = process.env, deps = {}) {
   async function call(method, path, body) {
     if (!base) throw new BlogError('unreachable', 'FOUNDRY_CMS_URL (or NUXT_PAYLOAD_URL) is unset: no CMS to write to')
     if (!key) throw new BlogError('unauthorized', 'FOUNDRY_CMS_KEY is unset: the payload source needs a tenant agent or publisher key')
+    if (!isSafeOrigin(base)) throw new BlogError('invalid', `refusing to send the CMS key over plain http to ${base}: use https (http is allowed for localhost only)`)
     let res
     try {
       res = await doFetch(`${base}/api/posts/writer/${path}`, {
@@ -71,6 +83,15 @@ export function createWriter(env = process.env, deps = {}) {
     status(slug) {
       const q = new URLSearchParams({ slug, ...(tenant ? { tenant } : {}) })
       return call('GET', `status?${q}`)
+    },
+    /** foundry-blog `get`: the status. The CMS keeps rich text, not the Markdown sent, so there is no body. */
+    get(slug) {
+      return this.status(slug)
+    },
+    /** foundry-blog `list`: every post of the tenant, drafts included, newest first, without preview links. */
+    async list() {
+      const out = await call('GET', `list${tenant ? `?${new URLSearchParams({ tenant })}` : ''}`)
+      return { ...out, posts: out.posts.map(p => ({ ...p, publishAt: p.publishedAt ?? null })) }
     },
   }
 }
