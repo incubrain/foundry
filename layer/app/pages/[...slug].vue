@@ -8,7 +8,12 @@ import type { ContentDoc } from '../composables/useContentPage'
 const route = useRoute()
 const { collection, getPage, setContext, context } = useContentPage()
 
-const { data: page } = await getPage()
+const { data: page, error } = await getPage()
+
+// A source that is down and holds no copy: an error page, never a blank one.
+if (error.value && (error.value.statusCode ?? 0) >= 500) {
+  throw createError({ statusCode: error.value.statusCode, statusMessage: error.value.statusMessage, fatal: true })
+}
 
 if (!page.value) {
   throw createError({
@@ -17,6 +22,10 @@ if (!page.value) {
     fatal: true,
   })
 }
+
+// A page from the content source names its own layout.
+const appLayout = (page.value as { appLayout?: string }).appLayout
+if (appLayout) setPageLayout(appLayout as Parameters<typeof setPageLayout>[0])
 
 // Literal query values, not getters — see useContentPage.getPage() for why.
 const { data: surround } = await useFetch<Array<ContentNavigationItem | null>>(

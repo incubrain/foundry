@@ -1,3 +1,5 @@
+import type { ContentBlock } from '../../runtime/types'
+
 /** One post in a site's `content.fixture.json` (the no-CMS source). */
 export interface FixturePost {
   slug: string
@@ -15,7 +17,20 @@ export interface FixturePost {
   canonical?: string
 }
 
+/** One page in `content.fixture.json`: `home` (or an empty slug) is `/`. */
+export interface FixturePage {
+  slug: string
+  title: string
+  description?: string
+  hero?: boolean
+  appLayout?: string
+  /** Blocks as the CMS sends them: `{ blockType, ...fields }`. */
+  blocks: ContentBlock[]
+  draft?: boolean
+  updatedAt?: string
+}
+
 export interface ContentFixture {
   posts?: FixturePost[]
-  pages?: unknown[]
+  pages?: FixturePage[]
 }

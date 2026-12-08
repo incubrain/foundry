@@ -116,6 +116,7 @@ describe('llms.txt Blog section', () => {
     const blog = options.sections.find(s => s.contentCollection === 'blog') as { title: string, links: { title: string, href: string }[] }
     expect(blog.title).toBe('Journal')
     expect(blog.links.map(l => l.href)).toEqual([
+      'https://site.example/raw/blog/rich-post.md',
       'https://site.example/raw/blog/quoted-live.md',
       'https://site.example/raw/blog/live-post.md',
     ])
@@ -127,14 +128,14 @@ describe('llms.txt Blog section', () => {
     const options = { contentRawMarkdown: false as const, sections: [] as { title: string, contentCollection?: string, links?: { href: string }[] }[] }
     await h['llms:generate']!(event, options)
     expect(options.sections[0]).toMatchObject({ title: 'Blog', contentCollection: 'blog' })
-    expect(options.sections[0]!.links!.map(l => l.href)).toEqual(['/blog/quoted-live', '/blog/live-post'])
+    expect(options.sections[0]!.links!.map(l => l.href)).toEqual(['/blog/rich-post', '/blog/quoted-live', '/blog/live-post'])
   })
 
   it('llms-full.txt appends each live post as Markdown, never a hidden one', async () => {
     const h = await hooks()
     const contents: string[] = ['# Home']
     await h['llms:generate:full']!(event, {}, contents)
-    expect(contents).toHaveLength(3)
+    expect(contents).toHaveLength(4)
     expect(contents.join('\n')).toContain('SECRET-LIVE-MARKER')
     expect(contents.join('\n')).not.toMatch(/SECRET-(DRAFT|SCHEDULED|MISSING|BADDATE)-MARKER/)
   })
@@ -143,6 +144,6 @@ describe('llms.txt Blog section', () => {
     const h = await hooks()
     const ctx = { urls: [{ loc: '/' }], event }
     await h['sitemap:input']!(ctx)
-    expect(ctx.urls.map(u => u.loc)).toEqual(['/', '/blog/quoted-live', '/blog/live-post'])
+    expect(ctx.urls.map(u => u.loc)).toEqual(['/', '/blog/rich-post', '/blog/quoted-live', '/blog/live-post'])
   })
 })

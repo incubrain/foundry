@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { isAbsolute, join, resolve } from 'pathe'
 import { addServerHandler, addTypeTemplate, createResolver, defineNuxtModule, extendPages } from '@nuxt/kit'
 import { defu } from 'defu'
+import { BLOCK_COMPONENTS } from './runtime/block-components'
 import type { ContentSourceModuleOptions, ContentSourceRuntimeConfig } from './runtime/types'
 
 // Where a site's posts (and, opted in, its pages) come from (product-validator-0bj).
@@ -43,7 +44,13 @@ export default defineNuxtModule<ContentSourceModuleOptions>({
       ].join('\n'),
     }, { nitro: true, nuxt: true })
 
-    if (!blog && !content.pages) return
+    // Layer server code imports the source on every site; with no reader on it is `none`.
+    if (!blog && !content.pages) {
+      nuxt.options.nitro.alias = defu(nuxt.options.nitro.alias, {
+        '#foundry/content-source': resolver.resolve('./sources/none/server.ts'),
+      })
+      return
+    }
 
     const { rootDir } = nuxt.options
     const folder = BUILT_IN.includes(content.source)
@@ -99,6 +106,21 @@ export default defineNuxtModule<ContentSourceModuleOptions>({
     if (blog) {
       extendPages((pages) => {
         pages.push({ name: 'foundry-content-preview-post', path: `${preview}/posts/:slug`, file: resolver.resolve('./runtime/pages/PostPreview.vue') })
+      })
+    }
+
+    if (content.pages) {
+      // ContentRenderer finds a component by what the Markdown it has seen uses. A page that
+      // only a source holds names components no Markdown mentions, so register the blocks'
+      // components, and the site's own `components/content/*`, globally.
+      const named = new Set([...Object.values(BLOCK_COMPONENTS), 'NuxtImg'])
+      nuxt.hook('components:extend', (components) => {
+        for (const component of components as { pascalName: string, filePath: string, global?: boolean | 'sync' }[]) {
+          if (named.has(component.pascalName) || /[\\/]components[\\/]content[\\/]/.test(component.filePath)) component.global = true
+        }
+      })
+      extendPages((pages) => {
+        pages.push({ name: 'foundry-content-preview-page', path: `${preview}/pages/:slug(.*)*`, file: resolver.resolve('./runtime/pages/PagePreview.vue') })
       })
     }
 

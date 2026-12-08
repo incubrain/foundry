@@ -3,6 +3,7 @@
 import type { BlogPost } from '../../../blog/runtime/types'
 import { readMinutes } from '../../../blog/core/post.mjs'
 import { htmlText, htmlToMinimark } from '../../runtime/server/html'
+import type { ContentBlock, ContentPage } from '../../runtime/types'
 
 export interface CmsMedia { url: string, alt?: string | null, filename: string, mimeType: string }
 export interface CmsPostDoc {
@@ -36,5 +37,40 @@ export function cmsPostToBlogPost(doc: CmsPostDoc, prefix: string): BlogPost {
     image: cover ? { src: cover.url, alt: cover.alt || doc.title } : undefined,
     readTime: readMinutes(htmlText(doc.content_html)),
     body: htmlToMinimark(doc.content_html),
+  }
+}
+
+export interface CmsPageDoc {
+  id: number | string
+  title: string
+  slug: string
+  hero?: boolean | null
+  description?: string | null
+  appLayout?: string | null
+  layout?: ContentBlock[] | null
+  meta?: { title?: string | null, description?: string | null, image?: CmsMedia | number | null } | null
+  updatedAt?: string
+  _status?: 'draft' | 'published'
+}
+
+/** The page slug that is the site root. */
+export const HOME_SLUG = 'home'
+
+/** `home` is `/`; any other slug is its path. */
+export const pagePath = (slug: string) => (slug === HOME_SLUG ? '/' : `/${slug}`)
+
+/** A CMS page as a Foundry ContentPage (its blocks stay as Payload sent them). */
+export function cmsPageToContentPage(doc: CmsPageDoc): ContentPage {
+  const image = doc.meta?.image && typeof doc.meta.image === 'object' ? doc.meta.image.url : undefined
+  const seo = { title: doc.meta?.title || undefined, description: doc.meta?.description || undefined, image }
+  return {
+    path: pagePath(doc.slug),
+    title: doc.title,
+    description: doc.description || doc.meta?.description || undefined,
+    updatedAt: doc.updatedAt,
+    hero: doc.hero === true,
+    appLayout: doc.appLayout || undefined,
+    seo: seo.title || seo.description || seo.image ? seo : undefined,
+    blocks: doc.layout ?? [],
   }
 }

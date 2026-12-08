@@ -1,0 +1,34 @@
+{
+  "pages": [
+    {
+      "slug": "home",
+      "title": "Fixture Home",
+      "description": "Home from the source",
+      "hero": true,
+      "blocks": [
+        { "blockType": "siteComponent", "component": "FixtureSection", "props": { "title": "on home" } }
+      ]
+    },
+    {
+      "slug": "from-source",
+      "title": "From Source",
+      "description": "Only in the fixture",
+      "appLayout": "landing",
+      "blocks": [
+        {
+          "blockType": "fixtureSection",
+          "title": "typed",
+          "className": "fx-class",
+          "content": [{ "blockType": "prose", "body_html": "<p>NESTED-CONTENT-MARKER</p>" }],
+          "bottom": [{ "blockType": "prose", "body_html": "<p>BOTTOM-SLOT-MARKER</p>" }]
+        }
+      ]
+    },
+    {
+      "slug": "draft-page",
+      "title": "Draft Page",
+      "draft": true,
+      "blocks": [{ "blockType": "prose", "body_html": "<p>SECRET-DRAFT-PAGE-MARKER</p>" }]
+    }
+  ]
+}

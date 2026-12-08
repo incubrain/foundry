@@ -12,6 +12,7 @@ import {
   previewTokenFrom,
   safeEqual,
 } from './cms'
+import { cachedPageSummaries, draftPage, draftPageBySlug, getPublishedPage } from './pages'
 import { cachedPost, cachedPostSummaries, draftBySlug, draftPost, livePostFromState, payloadConfig } from './posts'
 
 const revalidateSecret = (event: H3Event) => String(useRuntimeConfig(event).revalidateSecret ?? '')
@@ -34,6 +35,22 @@ export default defineContentSource({
     }
     if (token.pid) return draftPost(event, token.pid, slug || undefined)
     return import.meta.dev && slug ? draftBySlug(event, slug) : null
+  },
+
+  getPage: (event, slug) => getPublishedPage(event, slug),
+
+  listPages: event => cachedPageSummaries(event),
+
+  // Same token rules as `previewPost`; the CMS signs `pages/<id>`.
+  async previewPage(event, slug, query) {
+    payloadConfig(event)
+    const token = previewTokenFrom(query)
+    if (!import.meta.dev || token.sig) {
+      const refusal = await cmsPreviewRefusal(revalidateSecret(event), 'pages', token)
+      if (refusal) throw createError({ statusCode: 403, statusMessage: `Draft read refused: ${refusal}` })
+    }
+    if (token.pid) return draftPage(event, token.pid, slug || undefined)
+    return import.meta.dev ? draftPageBySlug(event, slug) : null
   },
 
   async livePost(event, id, query, body) {

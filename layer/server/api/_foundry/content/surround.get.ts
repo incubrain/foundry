@@ -1,6 +1,7 @@
 import type { PageCollections } from '@nuxt/content'
 import { defineEventHandler, getQuery, createError } from 'h3'
 import { queryCollectionItemSurroundings } from '@nuxt/content/server'
+import { findSourcePage, sourcePagesOn } from '../../../../modules/content-source/server/utils/pages'
 import { queryLivePosts } from '../../../../modules/blog/server/utils/posts'
 
 // GET /api/_foundry/content/surround?collection=pages&path=/foo&fields=title,description,label
@@ -18,6 +19,8 @@ export default defineEventHandler(async (event) => {
     if (i < 0) throw createError({ statusCode: 404, statusMessage: 'Page not found' })
     return [list[i - 1] ?? null, list[i + 1] ?? null]
   }
+  // A page served by the content source has no neighbours.
+  if (q.collection === 'pages' && sourcePagesOn(event) && await findSourcePage(event, q.path).catch(() => null)) return [null, null]
   // `fields` is a Nuxt Content branded literal-union; cast through unknown
   // since we accept arbitrary strings from the query param.
   type FieldList = NonNullable<Parameters<typeof queryCollectionItemSurroundings>[3]>['fields']
