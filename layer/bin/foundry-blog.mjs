@@ -11,7 +11,7 @@
 import { parseArgs } from 'node:util'
 import { resolve } from 'node:path'
 import { BlogError } from '../modules/blog/core/errors.mjs'
-import { loadWriter } from '../modules/content-source/writer.mjs'
+import { getPost, listPosts, loadWriter } from '../modules/content-source/writer.mjs'
 import { isSlug, validatePostInput } from '../modules/blog/core/post.mjs'
 
 const OPTIONS = {
@@ -20,7 +20,7 @@ const OPTIONS = {
   'at': { type: 'string' },
   'base-version': { type: 'string' },
 }
-const USAGE = 'usage: foundry-blog list | get <slug> | upsert | publish <slug> | schedule <slug> --at <iso> | unpublish <slug> | mcp'
+const USAGE = 'usage: foundry-blog list | get <slug> | status <slug> | upsert | publish <slug> | schedule <slug> --at <iso> | unpublish <slug> | mcp'
 
 async function readStdin() {
   if (process.stdin.isTTY) throw new BlogError('invalid', 'upsert reads a JSON object from stdin')
@@ -58,7 +58,7 @@ async function run(argv) {
   }
   const { values, positionals } = parsed
   const command = positionals[0]
-  if (!['list', 'get', 'upsert', 'publish', 'schedule', 'unpublish', 'mcp'].includes(command)) throw new BlogError('invalid', USAGE)
+  if (!['list', 'get', 'status', 'upsert', 'publish', 'schedule', 'unpublish', 'mcp'].includes(command)) throw new BlogError('invalid', USAGE)
 
   let baseVersion
   if (values['base-version'] !== undefined) {
@@ -68,8 +68,9 @@ async function run(argv) {
   const writer = await loadWriter({ source: values.source, root: resolve(values.root ?? process.cwd()), env: process.env })
 
   switch (command) {
-    case 'list': return { ok: true, posts: await writer.list() }
-    case 'get': return writer.get(need(positionals, 'slug'))
+    case 'list': return { ok: true, posts: await listPosts(writer) }
+    case 'get': return getPost(writer, need(positionals, 'slug'))
+    case 'status': return writer.status(need(positionals, 'slug'))
     case 'upsert': return writer.upsert(checkUpsert(await readStdin()))
     case 'publish': return writer.publish(need(positionals, 'slug'), { at: values.at, baseVersion })
     case 'schedule': {

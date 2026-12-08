@@ -3,6 +3,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
+import { getPost, listPosts } from '../../content-source/writer.mjs'
 import { BlogError } from './errors.mjs'
 import { isSlug, postInputSchema, validatePostInput } from './post.mjs'
 
@@ -26,12 +27,12 @@ export async function startMcp(writer) {
 
   server.registerTool('list_posts', {
     description: 'List posts with their state (draft | published | scheduled), newest first.',
-  }, () => reply(async () => ({ ok: true, posts: await writer.list() })))
+  }, () => reply(async () => ({ ok: true, posts: await listPosts(writer) })))
 
   server.registerTool('get_post', {
     description: 'Read one post: fields, Markdown body, state, version and preview link.',
     inputSchema: { slug },
-  }, args => reply(() => writer.get(args.slug)))
+  }, args => reply(() => getPost(writer, args.slug)))
 
   server.registerTool('upsert_post', {
     description: 'Create or update a post by slug. Always saves a DRAFT (nothing goes live) and returns a previewUrl to review it. body is Markdown. Pass baseVersion to refuse overwriting a newer edit.',

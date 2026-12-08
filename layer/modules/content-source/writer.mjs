@@ -39,3 +39,14 @@ export async function loadWriter({ source, root = process.cwd(), env = process.e
   }
   return mod.createWriter({ ...env, FOUNDRY_ROOT: root })
 }
+
+/** A writer's list; a source whose CMS has no list call refuses plainly. */
+export function listPosts(writer) {
+  if (typeof writer.list !== 'function') throw new BlogError('invalid', `the ${writer.name ?? 'selected'} source cannot list posts; use get <slug>`)
+  return writer.list()
+}
+
+/** One post: the writer's get, else its status (state, version, preview link). */
+export function getPost(writer, slug) {
+  return typeof writer.get === 'function' ? writer.get(slug) : writer.status(slug)
+}
