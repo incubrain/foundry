@@ -1,26 +1,24 @@
 import type { H3Event } from 'h3'
-import { hiddenPostPaths, queryLivePosts } from '../utils/posts'
+import { decompressTree } from '@nuxt/content/runtime'
+import { stringifyMarkdown } from '@nuxtjs/mdc/runtime'
+import { findLivePost, queryLivePosts } from '../utils/posts'
 
-// Discovery surfaces that read the content DB directly — llms.txt,
-// llms-full.txt and the sitemap — must only ever see live posts.
+// Discovery surfaces: llms.txt, llms-full.txt and the sitemap list the LIVE posts, read
+// from the content source (never from a Nuxt Content collection).
 //
-// ORDER: the llms hooks below must run AFTER @nuxt/content's own
-// (it fills `sections[].links` and `contents`; we then remove from them).
-// Plugin order is not stable: installed from npm, this plugin registers
-// before @nuxt/content's (product-validator-m0s.45). So they are added on
+// ORDER: the llms hooks below must run AFTER nuxt-llms' own (it builds `sections`;
+// we then replace the blog's). Plugin order is not stable: installed from npm, this
+// plugin registers before the others (product-validator-m0s.45). So they are added on
 // the first request, once every plugin has registered its hooks.
 
-interface Section { contentCollection?: string, links?: { href: string }[], __nuxt_content_auto_generate?: boolean }
-interface Doc { path: string, title?: string, seo?: unknown, body?: unknown }
-
-const hiddenFor = (event: H3Event): Promise<Set<string>> =>
-  ((event.context as Record<string, Promise<Set<string>>>).foundryBlogHidden ??= hiddenPostPaths(event))
-
-/** `/raw/blog/x.md` and `https://site/blog/x` both mean the content path `/blog/x`. */
-function contentPath(href: string): string {
-  const { pathname } = new URL(href, 'http://localhost')
-  return pathname.replace(/^\/raw(?=\/)/, '').replace(/\.md$/, '').replace(/\/index$/, '') || '/'
+interface Link { title: string, description?: string, href: string }
+interface Section { title: string, description?: string, contentCollection?: string, links?: Link[] }
+interface LlmsOptions {
+  domain?: string
+  sections: Section[]
+  contentRawMarkdown?: false | { rewriteLLMSTxt?: boolean }
 }
+type Tree = Parameters<typeof decompressTree>[0]
 
 export default defineNitroPlugin((nitroApp) => {
   const on = <A extends unknown[]>(name: string, fn: (...args: A) => unknown) =>
@@ -32,31 +30,36 @@ export default defineNitroPlugin((nitroApp) => {
     if (ready) return
     ready = true
 
-    // llms.txt — drop the link lines of posts that are not live.
-    on('llms:generate', async (event: H3Event, options: { sections: Section[], contentRawMarkdown?: false | { rewriteLLMSTxt?: boolean } }) => {
-      // The blog is out of Nuxt Content's raw route, so it links posts to their page;
-      // point them at the blog's own (live-only) raw route, as it does for pages.
-      if (options.contentRawMarkdown && options.contentRawMarkdown.rewriteLLMSTxt !== false) {
-        for (const link of options.sections.find(s => s.contentCollection === 'blog')?.links ?? []) {
-          const url = new URL(link.href, 'http://localhost')
-          link.href = link.href.replace(url.pathname, `/raw${url.pathname}.md`)
-        }
-      }
-      const hidden = await hiddenFor(event)
-      if (hidden.size === 0) return
-      for (const section of options.sections) {
-        if (section.links) section.links = section.links.filter(link => !hidden.has(contentPath(link.href)))
-      }
-      options.sections = options.sections.filter(s => !(s.__nuxt_content_auto_generate && s.links?.length === 0))
+    // llms.txt — a Blog section of the live posts; none when there are none.
+    on('llms:generate', async (event: H3Event, options: LlmsOptions) => {
+      const posts = await queryLivePosts(event)
+      // The site's own `blog` section (its title and position) is kept; its Markdown links are not.
+      const index = options.sections.findIndex(s => s.contentCollection === 'blog')
+      const previous = index >= 0 ? options.sections[index] : undefined
+      if (index >= 0) options.sections.splice(index, 1)
+      if (!posts.length) return
+      const raw = !!options.contentRawMarkdown && options.contentRawMarkdown.rewriteLLMSTxt !== false
+      const base = (options.domain ?? '').replace(/\/+$/, '')
+      options.sections.splice(index >= 0 ? index : options.sections.length, 0, {
+        title: previous?.title || 'Blog',
+        description: previous?.description,
+        contentCollection: 'blog',
+        links: posts.map(post => ({
+          title: post.title,
+          description: post.description,
+          href: `${base}${raw ? `/raw${post.path}.md` : post.path}`,
+        })),
+      })
     })
 
-    // llms-full.txt — blank a hidden post before it is rendered, then drop the empty chunk.
-    on('content:llms:generate:document', async (event: H3Event, doc: Doc) => {
-      if (!(await hiddenFor(event)).has(doc.path)) return
-      Object.assign(doc, { title: '', seo: {}, body: { type: 'minimark', value: [] } })
-    })
-    on('llms:generate:full', (_event: H3Event, _options: unknown, contents: string[]) => {
-      contents.splice(0, contents.length, ...contents.filter(chunk => chunk.trim() !== ''))
+    // llms-full.txt — each live post's body as Markdown, in the raw route's format.
+    on('llms:generate:full', async (event: H3Event, _options: unknown, contents: string[]) => {
+      for (const summary of await queryLivePosts(event)) {
+        const post = await findLivePost(event, summary.path)
+        if (!post) continue
+        const body = (await stringifyMarkdown(decompressTree(post.body as Tree), {})) ?? ''
+        contents.push(body.startsWith('# ') ? body : `# ${post.title}\n\n${post.description ? `> ${post.description}\n\n` : ''}${body}`)
+      }
     })
   })
 

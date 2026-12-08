@@ -75,8 +75,12 @@ function toMdc(node: HtmlNode, slug: (text: string) => string): MdcNode | null {
       return null
     }
     let props: Record<string, unknown> = {}
-    try { props = JSON.parse(attrs['data-props'] ?? '{}') }
-    catch { console.warn(`[cms] bad data-props on inline "${block}"`) }
+    try {
+      props = JSON.parse(attrs['data-props'] ?? '{}')
+    }
+    catch {
+      console.warn(`[cms] bad data-props on inline "${block}"`)
+    }
     return make(props)
   }
   const element: MdcNode = {

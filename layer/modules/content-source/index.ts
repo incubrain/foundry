@@ -31,9 +31,20 @@ export default defineNuxtModule<ContentSourceModuleOptions>({
   setup(options, nuxt) {
     const content = { ...DEFAULTS, ...options.content }
     const blog = (nuxt.options as { foundry?: { blog?: { enabled?: boolean } } }).foundry?.blog?.enabled === true
+    const resolver = createResolver(import.meta.url)
+    addTypeTemplate({
+      filename: 'types/foundry-content-source.d.ts',
+      getContents: () => [
+        `declare module '#foundry/content-source' {`,
+        `  const source: import('${resolver.resolve('./runtime/types')}').ContentSource`,
+        `  export default source`,
+        `}`,
+        content.source === 'fixture' ? `declare module '#foundry/content-fixture' {\n  const data: import('${resolver.resolve('./sources/fixture/types')}').ContentFixture\n  export default data\n}` : '',
+      ].join('\n'),
+    }, { nitro: true, nuxt: true })
+
     if (!blog && !content.pages) return
 
-    const resolver = createResolver(import.meta.url)
     const { rootDir } = nuxt.options
     const folder = BUILT_IN.includes(content.source)
       ? resolver.resolve(`./sources/${content.source}`)
@@ -55,17 +66,6 @@ export default defineNuxtModule<ContentSourceModuleOptions>({
     nuxt.options.nitro.alias = defu(nuxt.options.nitro.alias, {
       '#foundry/content-source': entry,
     })
-    addTypeTemplate({
-      filename: 'types/foundry-content-source.d.ts',
-      getContents: () => [
-        `declare module '#foundry/content-source' {`,
-        `  const source: import('${resolver.resolve('./runtime/types')}').ContentSource`,
-        `  export default source`,
-        `}`,
-        content.source === 'fixture' ? `declare module '#foundry/content-fixture' {\n  const data: import('${resolver.resolve('./sources/fixture/types')}').ContentFixture\n  export default data\n}` : '',
-      ].join('\n'),
-    }, { nitro: true, nuxt: true })
-
     if (content.source === 'fixture') {
       const data = resolve(rootDir, content.fixture)
       if (!existsSync(data)) throw new Error(`[foundry-content] the fixture source reads ${data}, which does not exist (foundry.content.fixture)`)

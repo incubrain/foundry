@@ -1,0 +1,32 @@
+{
+  "posts": [
+    {
+      "slug": "a-scheduled-post-from-the-future",
+      "title": "A scheduled post from the future",
+      "description": "This post is committed but not live yet; the example app must never list it.",
+      "publishAt": "2099-01-01T09:00:00.000Z",
+      "author": "Foundry",
+      "tags": [
+        "blog",
+        "scheduling"
+      ],
+      "html": "<p>If you can read this, the scheduled-post guard has failed.</p><p>This post has a <code>publishAt</code> far in the future, so every discovery surface must hide it.</p>"
+    },
+    {
+      "slug": "why-foundry-posts-go-live-on-their-own",
+      "title": "Why Foundry posts go live on their own",
+      "description": "A post with a future publishAt stays unlisted and 404 until that moment, with no rebuild or cron.",
+      "publishAt": "2026-10-01T09:00:00.000Z",
+      "author": "Foundry",
+      "tags": [
+        "blog",
+        "scheduling"
+      ],
+      "image": {
+        "src": "/images/updates/foundry-v0.3.0.jpg",
+        "alt": "Foundry release card"
+      },
+      "html": "<p>Foundry decides whether a post is live <strong>per request</strong>, not at build time.</p><p>A post is live when <code>draft</code> is false and <code>publishAt</code> is in the past. Anything else is a plain 404 and never appears in the blog list, the sitemap, <code>llms.txt</code> or the RSS feed.</p><h2>Writing one</h2><p>Add the post to <code>content.fixture.json</code>, or point <code>foundry.content.source</code> at a CMS: the blog reads whichever source the site picks.</p>"
+    }
+  ]
+}
