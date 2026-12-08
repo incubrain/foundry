@@ -29,6 +29,12 @@ function head(html: string): string[] {
   return out.sort()
 }
 
+/** The page's JSON-LD graph, parsed. */
+function graph(html: string): Record<string, unknown>[] {
+  const json = html.match(/<script[^>]+type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/)?.[1]
+  return json ? JSON.parse(json)['@graph'] ?? [] : []
+}
+
 describe('blog preview head equals the live head', () => {
   it.each(['live-post', 'rich-post'])('%s', async (slug) => {
     const live = head(await $fetch<string>(`/blog/${slug}`))
@@ -50,6 +56,24 @@ describe('blog preview head equals the live head', () => {
     expect(image, 'og:image present').toBeTruthy()
     expect(preview.find(l => l.startsWith('og:image='))).toBe(image)
     expect(preview.join('\n')).not.toContain('fixture-preview')
+  })
+
+  // The graph's @ids and WebPage/breadcrumb follow the route, so they name the preview URL
+  // there; the preview is noindex, so only the Article's own fields must match the live ones.
+  it.each(['live-post', 'rich-post'])('%s: the preview emits the live Article', async (slug) => {
+    const article = (html: string) => {
+      const node = graph(html).find(n => [n['@type']].flat().includes('Article'))
+      if (!node) return undefined
+      const { headline, description, image, datePublished, dateModified, author } = node
+      return { headline, description, image, datePublished, dateModified, author: Boolean(author) }
+    }
+    const live = article(await $fetch<string>(`/blog/${slug}`))
+    const preview = article(await $fetch<string>(`/preview/posts/${slug}?token=fixture-preview`))
+    expect(live, 'Article in the live graph').toBeTruthy()
+    expect(live?.headline).toBeTruthy()
+    expect(live?.datePublished).toBeTruthy()
+    expect(preview).toEqual(live)
+    expect(JSON.stringify(preview)).not.toContain('fixture-preview')
   })
 
   it('the preview is noindex', async () => {

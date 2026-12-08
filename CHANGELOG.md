@@ -22,6 +22,7 @@
 * **cli:** `foundry-launch-check <url>` verifies the discovery launch checklist and exits 1 on any fail (product-validator-j9u.2)
 * **content-source:** a swappable content source with Payload built in: cached published reads, a signed secret preview page at `<foundry.content.preview>/posts/<slug>` (default `/preview`; noindex, no-store), live preview from the CMS admin, and the publish hook at `POST /api/cms/revalidate`. (product-validator-2su.17, product-validator-2su.18)
 * **blog:** the preview page's head matches the live post's, robots aside: canonical, og:url, absolute og:image, og:site_name. A post with no cover gets the generated share card. `BlogPostView` renders a post from a prop. (product-validator-0bj.7)
+* **blog:** posts emit Article + author Person JSON-LD (title, description, absolute image, dates, author), on the live and the preview page alike (product-validator-0bj.13)
 * **content:** `foundry.content.pages: true` serves pages from the source and falls back to the Markdown page, so a site can move page by page. CMS blocks render through the same component resolution as Markdown. The off-by-default setting changes nothing for sites that leave it off. (product-validator-0bj.4)
 * **content:** with `foundry.content.pages` on, search, navigation, the link lookup, raw `.md` URLs, llms.txt, the sitemap and the page MCP tools include source pages. (product-validator-0bj.5)
 

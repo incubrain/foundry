@@ -1,5 +1,6 @@
 import { hasProtocol, joinURL } from 'ufo'
 import type { BlogPost } from '../types'
+import { articleFromPost, useArticleSchema } from '../../../../app/composables/useArticleSchema'
 
 /**
  * Article meta + canonical for a post. Canonical is the post's own value, else site URL +
@@ -7,6 +8,7 @@ import type { BlogPost } from '../types'
  * so its head equals the live one). `og:url` follows the canonical and `og:image` is
  * absolute. A post without an image gets the generated share card from BlogShareCard.vue,
  * which the pages render beside the post (it needs the live path on the preview page).
+ * Article + author Person go into the site's schema graph, with the absolute image.
  */
 export const useBlogSeo = (post: BlogPost, opts: { path?: string } = {}) => {
   const route = useRoute()
@@ -33,4 +35,5 @@ export const useBlogSeo = (post: BlogPost, opts: { path?: string } = {}) => {
   useHead({
     link: [{ rel: 'canonical', href: canonical }],
   })
+  useArticleSchema({ ...articleFromPost(post), image: ogImage })
 }
