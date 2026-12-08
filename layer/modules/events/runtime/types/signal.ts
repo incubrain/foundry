@@ -7,6 +7,7 @@
  */
 
 import type { AiAgentPurpose } from '../../../../shared/ai-agents'
+import type { Referral } from '../../../../shared/referrers'
 
 /**
  * Max length of a free-text row field (`page`, `referrer`). The client truncates
@@ -79,6 +80,13 @@ export interface SignalRow {
   visitor?: SignalVisitor
   page?: string
   referrer?: string
+  /**
+   * Where the visit came from, classified from `referrer` (or an answer-engine
+   * `utm_source`) by `layer/shared/referrers.ts` — `ai-assistant` | `search` |
+   * `social` | `other`, plus a short `source` (product-validator-j9u.1).
+   * Set on `page_request` rows only; absent for direct and same-site visits.
+   */
+  referral?: Referral
   utm?: Record<string, string>
   /**
    * Review-session tag, from a `?polaris_review=<token>` query param on the

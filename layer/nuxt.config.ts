@@ -16,6 +16,9 @@ export default defineNuxtConfig({
     resolve('./modules/ai-robots'),
     resolve('./modules/events'),
     resolve('./modules/rss'),
+    // Opt-in IndexNow ping on deploy — inert until `indexNow.key` /
+    // NUXT_INDEX_NOW_KEY is set (product-validator-j9u.3).
+    resolve('./modules/indexnow'),
     // Order matters: markdown-rewrite's Nitro middleware CLOSES the request for
     // a matched `.md`/`Accept: text/markdown` route, so it must stay after
     // ./modules/events — agent traffic has to reach the signal middleware first.

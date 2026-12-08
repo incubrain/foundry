@@ -286,9 +286,16 @@ parse the HTML and leave — without this they were invisible, and the every-vis
 claim was false for exactly the traffic the agentic-vs-human KPI is about.
 
 ```
-{ kind: 'event', name: 'page_request', page, referrer?,
+{ kind: 'event', name: 'page_request', page, referrer?, referral?: { class, source },
   visitor: { class, subclass? }, data: { userAgent, format: 'html' | 'markdown', requestId } }
 ```
+
+`referral` (product-validator-j9u.1) classifies where the visit came from — `ai-assistant`
+(chatgpt, perplexity, claude, gemini, copilot, …), `search`, `social` or `other` (`source`
+= the host) — from the Referer host, or from an answer-engine `utm_source` when an AI
+browser stripped the Referer. Same-host and direct visits carry no `referral`. The host
+lists live in `layer/shared/referrers.ts`, beside the UA taxonomy in `ai-agents.ts`; edit
+them there, never inline. Some AI browsers strip both, so AI referral counts are a floor.
 
 `data.format` (product-validator-m0f.15) distinguishes the served representation —
 `'markdown'` for a `.md`-suffixed content route, an `Accept: text/markdown` negotiated
@@ -362,6 +369,7 @@ normal `events:track` pipeline, so each row already carries `page`, `ts`, `visit
 | `ui.section` | `{ section, visible }` |
 | `ui.page` | `{ from? }` — route change, and the first load |
 | `ui.outbound` | `{ host, kind: 'outbound' \| 'download', ext? }` |
+| `booking_click` | `target` = `wa.me` / `tel` / booking host; `data: { channel: 'whatsapp' \| 'tel' \| 'url', source }` |
 
 **Content-free is a hard rule:** no pixel coordinates, no input values, no keystrokes. `target`
 is built from authored attributes only (`data-signal-target` → `tag#id` → `tag[data-testid]` →
@@ -396,7 +404,18 @@ the navigation or download the click triggers; the existing `sendBeacon` flush o
 unloads, and a `target="_blank"` link or a download that never navigates just rides the
 normal debounced flush since the page stays open.
 
-### Form Submission Flow
+#**`booking_click`** (product-validator-j9u.7) fires on a click on any wa.me /
+api.whatsapp.com / `tel:` link, or a link marked `data-booking` (what `<BookingLink>` renders
+for its booking-page channel) — detection is by href, so a hand-written WhatsApp link in
+Markdown counts too (`runtime/utils/booking.ts`). `data.source` is the landing attribution,
+read once at boot so an SPA navigation does not erase it: `mcp-card` (`utm_source=mcp` /
+`utm_medium=mcp-card`), `profile` (`utm_medium=profile` or a profile `utm_source` such as
+`gbp`), then the referral class — `ai-referral`, `search`, `social`, `referral` — else
+`direct`. `visitor.class` is stamped at ingest like every row, which is what makes
+agent-completed bookings countable. A wa.me click also emits `ui.outbound`: two facts, not
+one counted twice.
+
+## Form Submission Flow
 `useFormCapture()` validates client-side, then POSTs straight to `/api/v1/webhook` →
 inline honeypot/timing check → zod payload validation (a failure throws a 400, which the
 error hook records as `ingest_rejected`) → `appendSignal({ kind: 'event', name: 'form_submitted' })`. The server is the durable

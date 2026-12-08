@@ -23,3 +23,6 @@ export const STATUS_ICONS: Record<string, IconProps & { class: string }> = {
 export const ICON_LIBRARIES = ['lucide', 'simple-icons'] as const
 
 export type IconLibrary = (typeof ICON_LIBRARIES)[number]
+
+/** Signal export route — registered by modules/events, probed by the launch check. */
+export const SIGNAL_EXPORT_ROUTE = '/api/_signals/export'

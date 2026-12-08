@@ -1,13 +1,66 @@
 import { z, property } from '@nuxt/content'
 import { ICON_LIBRARIES } from './shared/constants'
+import { defineSitemapSchema } from '@nuxtjs/seo/content'
+import { SITE_KINDS, WEEKDAYS } from './shared/business-facts'
+import { applyContentLastmod } from './shared/sitemap'
+
+// Business facts (product-validator-j9u.5): one block describes the business
+// once; `useOrganizationSchema` renders it into the schema graph, BookingLink
+// into wa.me/tel: links. Only `name` is required — a local business without a
+// legal name or founding year still gets a valid identity node.
+const offerSchema = z.object({
+  name: z.string(),
+  description: z.string().optional(),
+  price: z.number().optional(),
+  currency: z.string().optional(),
+  url: z.string().optional(),
+  image: z.string().optional(),
+})
 
 export const baseConfigSchema = z.object({
+  // Picks the schema type set — see SITE_KINDS in shared/business-facts.ts.
+  kind: z.enum(SITE_KINDS).optional(),
   business: z.object({
     name: z.string(),
-    legalName: z.string(),
-    foundingYear: z.number(),
-    logo: property(z.string()).editor({ input: 'media' }),
-    mission: z.string(),
+    legalName: z.string().optional(),
+    foundingYear: z.number().optional(),
+    logo: property(z.string().optional()).editor({ input: 'media' }),
+    mission: z.string().optional(),
+    type: z.string().optional(),
+    telephone: z.string().optional(),
+    whatsapp: z.string().optional(),
+    email: z.string().optional(),
+    address: z.object({
+      street: z.string().optional(),
+      locality: z.string().optional(),
+      region: z.string().optional(),
+      postalCode: z.string().optional(),
+      country: z.string().optional(),
+    }).optional(),
+    geo: z.object({ latitude: z.number(), longitude: z.number() }).optional(),
+    hours: z.array(z.object({
+      days: z.array(z.enum(WEEKDAYS)),
+      opens: z.string(),
+      closes: z.string(),
+    })).optional(),
+    priceRange: z.string().optional(),
+    checkinTime: z.string().optional(),
+    checkoutTime: z.string().optional(),
+    amenities: z.array(z.string()).optional(),
+    offers: z.array(offerSchema).optional(),
+    events: z.array(z.object({
+      name: z.string(),
+      startDate: z.string(),
+      endDate: z.string().optional(),
+      description: z.string().optional(),
+      url: z.string().optional(),
+    })).optional(),
+    category: z.string().optional(),
+    operatingSystem: z.string().optional(),
+    booking: z.object({
+      url: z.string().optional(),
+      message: z.string().optional(),
+    }).optional(),
   }),
   socials: z.record(z.string(), z.string()).optional(),
   // Copy for the blog module's pages (product-validator-2su). Every key is
@@ -70,6 +123,17 @@ export const basePageSchema = z.object({
   // AnswerBlock in every article body. Optional and additive — existing
   // pages without it render exactly as before.
   answer: z.string().optional(),
+  // Article schema + sitemap lastmod (product-validator-j9u.4 / j9u.3).
+  // `date` is first publication, `updated` the last substantive edit; the
+  // sitemap's lastmod comes from `updated ?? date`, never the build time.
+  date: z.date().optional(),
+  updated: z.date().optional(),
+  // The Article's author as a Person with profile links (url, sameAs).
+  author: z.object({
+    name: z.string(),
+    url: z.string().optional(),
+    sameAs: z.array(z.string()).optional(),
+  }).optional(),
   // Whole-page source citations, rendered as a visible "Sources" list by
   // layouts that support it (currently `article`). Optional and additive,
   // same rationale as `answer` above.
@@ -203,3 +267,14 @@ export const baseNavigationSchema = z.object({
     bottom: z.array(navigationLinkSchema).optional(),
   }),
 })
+
+/**
+ * `sitemap` field for a page collection (product-validator-j9u.3): opts it into
+ * @nuxtjs/sitemap's content source with `lastmod` from frontmatter
+ * `updated ?? date`, never the build time. Built on this file's `z` so it
+ * matches `basePageSchema` — a zod instance mismatch silently drops the field.
+ * Consumers defining their own page collection:
+ * `schema: basePageSchema.extend({ sitemap: contentSitemapField('pages') })`.
+ */
+export const contentSitemapField = (collection: string) =>
+  defineSitemapSchema({ z, name: collection, onUrl: applyContentLastmod })

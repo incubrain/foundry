@@ -42,12 +42,12 @@ const CLICK_SELECTOR = [
   'input[type="button"]',
 ].join(', ')
 
-const IGNORE_SELECTOR = '[data-signal-ignore]'
+export const IGNORE_SELECTOR = '[data-signal-ignore]'
 
 /** Never read text out of a field — that would be visitor-entered content. */
 const FIELD_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT', 'OPTION'])
 
-const asElement = (value: unknown): Element | null => {
+export const asElement = (value: unknown): Element | null => {
   const el = value as Element | null
   return el && typeof el.closest === 'function' ? el : null
 }

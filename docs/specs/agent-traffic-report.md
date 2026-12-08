@@ -125,3 +125,15 @@ Each verified against the code, not assumed.
   no behavioural inference. If the UA lies, the row lies.
 - **No retention or warehousing spec.** How long Polaris keeps exported rows is a Polaris
   concern; Foundry's buffer is a hand-off window, not storage.
+
+## 6. Discovery additions (product-validator-2z0)
+
+Two additive fields serve the playbook's KPIs; nothing above changes.
+
+- **`referral: { class, source }` on `page_request`** — *AI referral visits* =
+  `count(page_request where referral.class === 'ai-assistant')`, split by `referral.source`.
+  A floor: AI browsers that strip both the Referer and `utm_source` land as direct.
+- **`booking_click` rows** — *Booking handoffs* = `booking_click` grouped by `data.source`;
+  *Agent-completed actions* = `booking_click where visitor.class === 'agent'` (plus `book`
+  tool calls once they exist). `booking_click` is a client row, so a non-JS agent that reads
+  the wa.me link and hands it to its user leaves no click — another floor.

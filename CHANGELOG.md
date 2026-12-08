@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Features
+
+* **seo:** core schema `@graph` on every page — WebSite, WebPage, BreadcrumbList, the identity with sameAs — plus a type set picked by `kind` in `config/site.yml` (LocalBusiness/LodgingBusiness with Offers, Events and ReserveAction; SoftwareApplication; Product) from a new business-facts block (product-validator-j9u.5)
+* **seo:** Article + author Person schema from post frontmatter `date`, `updated`, `author` (product-validator-j9u.4)
+* **events:** `referral: { class, source }` on `page_request` rows classifies answer-engine, search and social referrers (product-validator-j9u.1)
+* **events:** `booking_click` Site Event on every wa.me, tel: and `data-booking` link, with landing source (product-validator-j9u.7)
+* **layer:** `BookingLink` component — prefilled wa.me / tel: / booking-page link from business facts (product-validator-2z0.1)
+* **seo:** sitemap `lastmod` from content `updated ?? date`; opt-in IndexNow ping on deploy (`indexNow.key` / `NUXT_INDEX_NOW_KEY`) (product-validator-j9u.3)
+* **cli:** `foundry-launch-check <url>` verifies the discovery launch checklist and exits 1 on any fail (product-validator-j9u.2)
+
+### Changes
+
+* **content:** `business.legalName`, `foundingYear`, `logo` and `mission` are now optional; only `name` is required.
+* **seo:** `useFaqSchema` docs no longer present FAQPage as a rich-result feature (Google ended FAQ rich results on 7 May 2026); behaviour unchanged.
+
 ## [0.11.0](https://github.com/incubrain/foundry/compare/v0.10.0...v0.11.0) (2026-11-06)
 
 ### Features

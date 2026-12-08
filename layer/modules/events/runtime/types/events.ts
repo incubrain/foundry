@@ -14,6 +14,8 @@ export type TrackedEvents
     | 'ui.section'
     | 'ui.page'
     | 'ui.outbound'
+    // A booking / WhatsApp / tel: handoff — see runtime/utils/booking.ts.
+    | 'booking_click'
 
 export type EventTarget = OfferTarget
 

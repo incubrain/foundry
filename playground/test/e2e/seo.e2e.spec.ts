@@ -67,3 +67,25 @@ describe('Organization JSON-LD (product-validator-m0f.6)', () => {
     expect(org?.sameAs).toContain('https://github.com/incubrain/foundry')
   })
 })
+
+describe('core schema graph (product-validator-j9u.5)', () => {
+  it('emits WebSite, WebPage, BreadcrumbList and the identity in one @graph', async () => {
+    const html = await $fetch<string>('/render-seo')
+    const graph: SchemaOrgNode[] = ldJsonBlocks(html).map(block => JSON.parse(block)).flatMap(doc => doc['@graph'] ?? [doc])
+
+    for (const type of ['WebSite', 'WebPage', 'BreadcrumbList', 'Organization']) {
+      expect(graph.some(node => hasType(node, type)), `no ${type} node in the schema-org graph`).toBe(true)
+    }
+    const webPage = graph.find(node => hasType(node, 'WebPage')) as { url?: string } | undefined
+    expect(webPage?.url).toMatch(/\/render-seo$/)
+  })
+})
+
+describe('sitemap lastmod (product-validator-j9u.3)', () => {
+  it('takes lastmod from content `updated`, not the build time', async () => {
+    const xml = await $fetch<string>('/sitemap.xml')
+    const root = [...xml.matchAll(/<url>([\s\S]*?)<\/url>/g)].map(m => m[1]!).find(block => /<loc>[^<]*\/<\/loc>/.test(block))
+    expect(root, 'the content root page is not in the sitemap').toBeTruthy()
+    expect(root).toContain('<lastmod>2026-12-01')
+  })
+})

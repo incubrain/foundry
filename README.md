@@ -114,6 +114,45 @@ evicted. Mount `nitro.storage.signals` to an fs/KV driver if they must survive a
 | SEO / OG | `@nuxtjs/seo` (sitemap, robots, schema.org, link checker, canonical redirects) plus a Satori OG image component for landing pages. |
 | RSS | Config-driven feeds from any content collection — `rss: { feeds: {} }` in your app config, served at `/rss/{key}`. |
 
+## Discovery defaults
+
+Every site inherits the playbook's core tier (`product-validator-2z0`) with no code. Fill
+`config/site.yml` and set a `kind`:
+
+```yaml
+kind: local-lodging        # local-lodging | local-service | software | publisher | products
+business:
+  name: River Stay
+  type: LodgingBusiness     # optional schema.org subtype
+  telephone: +91 98765 43210
+  whatsapp: +91 98765 43210 # optional; falls back to telephone
+  address: { locality: Udmal, region: Maharashtra, country: IN }
+  geo: { latitude: 19.1, longitude: 73.5 }
+  priceRange: ₹₹
+  checkinTime: '13:00'
+  offers: [{ name: Riverside room, price: 3500, currency: INR }]
+  booking: { message: Hello, is a room free this weekend? }
+socials: { instagram: https://instagram.com/riverstay }
+```
+
+| What | Where |
+|---|---|
+| One schema `@graph` per page: WebSite, WebPage, BreadcrumbList, the identity (Organization, or LocalBusiness for `local-*`) with `sameAs`, plus the kind's type set (Event + ReserveAction, SoftwareApplication, or Product) | `useOrganizationSchema` (app.vue) |
+| Article + author Person from post frontmatter `date`, `updated`, `author: { name, url, sameAs }` | `useArticleSchema` (article layout) |
+| `<BookingLink channel="whatsapp \| tel \| url">` (`::booking-link` in Markdown): prefilled wa.me / tel: / booking-page link with an accessible label | `components/content/BookingLink.vue` |
+| `booking_click` Site Event on every wa.me, tel: or `data-booking` link, with the landing `source` | events module |
+| `referral: { class, source }` on `page_request` rows: `ai-assistant` / `search` / `social` / `other` | `shared/referrers.ts` |
+| Sitemap `lastmod` from content `updated ?? date`, never the build time | `content.config.ts` |
+| Opt-in IndexNow ping on deploy for changed sitemap URLs: set `indexNow: { key }` or `NUXT_INDEX_NOW_KEY` | `modules/indexnow` |
+| `npx foundry-launch-check https://your.site [--kind local-lodging] [--token …]`: the playbook's Foundry-owned launch checklist; exits 1 on any fail | `shared/launch-check.ts` |
+
+If your app defines its own `pages` collection from `basePageSchema`, extend it with
+`basePageSchema.extend({ sitemap: contentSitemapField('pages') })` (both from
+`@incubrain/foundry/schemas`) to keep the content-dated lastmod. For posts without frontmatter (blog,
+Payload), call `useArticleSchema(articleFromPost(post))`. FAQPage markup is still
+emitted, but Google ended FAQ rich results on 7 May 2026: treat it as accurate data, not a
+search-appearance feature.
+
 ## Content and components
 
 Content is YAML and markdown, edited by whoever owns the site — not code. The layer exports
@@ -165,6 +204,7 @@ Three layouts ship: `default`, `article`, `landing` — selected per route with 
 | `NUXT_SIGNAL_EXPORT_TOKEN` | Bearer token for `GET /api/_signals/export`. Unset → 503. |
 | `NUXT_PUBLIC_SITE_ID` | Site identifier stamped on every row. Defaults to the request host. |
 | `NUXT_PUBLIC_SITE_URL` | Canonical site URL, consumed by `@nuxtjs/seo`. |
+| `NUXT_INDEX_NOW_KEY` | Opt-in IndexNow key (discovery, not signal). Unset → no ping, `/indexnow-key.txt` 404s. |
 
 That is the signal surface in full. A third signal env var means a feature that does not
 capture signal.

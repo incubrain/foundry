@@ -35,8 +35,11 @@ useSeoMeta({
   twitterCard: 'summary_large_image',
 })
 
-// Organization JSON-LD (product-validator-m0f.6), mapped from config/site.yml.
-useOrganizationSchema(site.value?.business, site.value?.socials)
+// Core schema graph (product-validator-j9u.5): WebSite, WebPage, the business
+// identity and the site kind's type set, mapped from config/site.yml.
+useOrganizationSchema(site.value?.business, site.value?.socials, site.value?.kind)
+// BreadcrumbList for every route, from @nuxtjs/seo — no custom path walker.
+useBreadcrumbItems({ schemaOrg: true })
 
 /* -------------------------------------------------------------------------- */
 /*                              GLOBAL PROVIDES                                */
