@@ -72,12 +72,12 @@ export function readMinutes(text, wordsPerMinute = 230) {
 export function postInputSchema() {
   return z.object({
     slug: z.string().optional().describe('URL slug; derived from the title when absent'),
-    title: z.string().trim().min(1, 'title is required'),
-    body: z.string().describe('the post body, in Markdown'),
+    title: z.string().trim().min(1, 'title is required').max(300),
+    body: z.string().max(200_000).describe('the post body, in Markdown (at most 200,000 characters)'),
     description: z.string().nullish(),
     publishAt: z.string().nullish().describe('ISO 8601; saved on the draft, nothing goes live until publish/schedule'),
     author: z.string().nullish(),
-    tags: z.array(z.string().trim().min(1)).nullish(),
+    tags: z.array(z.string().trim().min(1).max(60)).max(30).nullish(),
     baseVersion: z.string().min(1).max(200).nullish().describe('the opaque `version` string you last read; a mismatch is refused as record-dirty'),
   }).strict()
 }

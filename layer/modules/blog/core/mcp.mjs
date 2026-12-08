@@ -35,7 +35,7 @@ export async function startMcp(writer) {
   }, args => reply(() => getPost(writer, args.slug)))
 
   server.registerTool('upsert_post', {
-    description: 'Create or update a post by slug. Always saves a DRAFT (nothing goes live) and returns a previewUrl to review it. body is Markdown. Pass baseVersion to refuse overwriting a newer edit.',
+    description: 'Create or update a post by slug. Always saves a DRAFT (nothing goes live) and returns a previewUrl to review it. body is Markdown. Pass baseVersion to refuse overwriting a newer edit (record-dirty; also while a scheduled publish for the post is running: retry in a minute). Limits: title 300, body 200,000 characters, 30 tags of 60.',
     inputSchema: postInputSchema().shape,
   }, args => reply(() => {
     const checked = validatePostInput(args)
