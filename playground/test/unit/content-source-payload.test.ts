@@ -10,6 +10,7 @@ import {
   previewTokenFrom,
   signCmsPreview,
 } from '../../../layer/modules/content-source/sources/payload/cms'
+import { htmlToMinimark } from '../../../layer/modules/content-source/runtime/server/html'
 import { cmsPostToBlogPost, type CmsPostDoc } from '../../../layer/modules/content-source/sources/payload/map'
 
 const now = () => Math.floor(Date.now() / 1000)
@@ -113,6 +114,33 @@ describe('preview token', () => {
   })
   it('previewTokenFrom reads strings only', () => {
     expect(previewTokenFrom({ pid: '1', exp: ['2'], sig: 3 })).toEqual({ pid: '1', exp: undefined, sig: undefined })
+  })
+})
+
+describe('htmlToMinimark sanitising', () => {
+  const run = (html: string) => JSON.stringify(htmlToMinimark(html).value)
+
+  it('drops unsafe elements with their children', () => {
+    for (const tag of ['script', 'style', 'iframe', 'object', 'form']) {
+      expect(run(`<p>a</p><${tag}>boom<b>x</b></${tag}><p>z</p>`)).not.toMatch(/boom|"x"/)
+    }
+    for (const tag of ['embed', 'input', 'link', 'meta', 'base']) {
+      expect(run(`<p>a</p><${tag} src="/x" href="/x">`)).toBe('[["p",{},"a"]]')
+    }
+    expect(run('<p>a</p><script>alert(1)</script>')).toBe('[["p",{},"a"]]')
+  })
+
+  it('drops on* attributes, style and srcdoc, keeps the rest', () => {
+    expect(run('<p onclick="x()" ONMOUSEOVER="y" style="color:red" srcdoc="s" title="t">a</p>')).toBe('[["p",{"title":"t"},"a"]]')
+  })
+
+  it('drops href and src that are not http(s), relative, anchor, mailto or tel', () => {
+    expect(run('<a href="javascript:alert(1)">x</a>')).toBe('[["a",{},"x"]]')
+    expect(run('<a href="  JaVaScRiPt:alert(1)">x</a>')).toBe('[["a",{},"x"]]')
+    expect(run('<a href="&#106;avascript:x">x</a>')).toBe('[["a",{},"x"]]')
+    expect(run('<img src="data:image/png;base64,AA">')).toBe('[["img",{}]]')
+    expect(run('<a href="https://a.example">1</a><a href="/p">2</a><a href="#h">3</a><a href="mailto:a@b.c">4</a><a href="tel:1">5</a>')).not.toMatch(/"x"/)
+    expect(JSON.parse(run('<a href="https://a.example">1</a><a href="/p">2</a><a href="#h">3</a>')).map((n: unknown[]) => (n[1] as { href: string }).href)).toEqual(['https://a.example', '/p', '#h'])
   })
 })
 

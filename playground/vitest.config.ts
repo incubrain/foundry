@@ -8,6 +8,7 @@ export default defineVitestConfig({
     // over the blog-liveness fixture's posts.
     alias: {
       '#foundry/content-source': resolve(__dirname, '../layer/modules/content-source/sources/fixture/server.ts'),
+      '#foundry/content-components': resolve(__dirname, './test/fixtures/content-components.ts'),
       '#foundry/content-fixture': resolve(__dirname, './test/fixtures/blog/content.fixture.json'),
     },
   },

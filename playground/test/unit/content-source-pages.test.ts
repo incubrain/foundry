@@ -1,11 +1,11 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { blocksToMinimark, pageToDoc } from '../../../layer/modules/content-source/runtime/server/blocks'
 import { cmsPageToContentPage, pagePath } from '../../../layer/modules/content-source/sources/payload/map'
 import { cmsQuery } from '../../../layer/modules/content-source/sources/payload/cms'
 
 const media = (url: string, extra = {}) => ({ url, alt: 'A', filename: 'a.png', mimeType: 'image/png', ...extra })
-const value = (blocks: unknown[]) => blocksToMinimark(blocks as never).value as unknown as unknown[][]
+const value = (blocks: unknown[], site: string[] = ['FixtureSection', 'AboutHero']) => blocksToMinimark(blocks as never, site).value as unknown as unknown[][]
 
 describe('blocksToMinimark', () => {
   it('returns a minimark body', () => {
@@ -17,7 +17,7 @@ describe('blocksToMinimark', () => {
     expect(node).toEqual(['fixture-section', { 'title': 'Hi', ':count': '3', ':tags': '["a"]' }])
   })
 
-  it('an unknown typed block becomes PascalCase(blockType) with its fields as props', () => {
+  it('a site component under components/content/ may be named by an unknown typed block', () => {
     const [node] = value([{ blockType: 'aboutHero', id: '1', blockName: 'n', title: 'T', ctaLabel: 'Go' }])
     expect(node).toEqual(['about-hero', { title: 'T', ctaLabel: 'Go' }])
   })
@@ -121,5 +121,59 @@ describe('payload page mapping', () => {
     const { params } = cmsQuery('pages', 'acme', { 'where[slug][equals]': 'about', 'limit': '1' })
     expect(params.get('where[tenant.slug][equals]')).toBe('acme')
     expect(params.get('where[_status][equals]')).toBe('published')
+  })
+})
+
+describe('block allowlist', () => {
+  const warn = () => vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+  it('drops script, iframe and unknown components, with a warning naming them', () => {
+    const spy = warn()
+    const nodes = value([
+      { blockType: 'siteComponent', component: 'script', props: {} },
+      { blockType: 'siteComponent', component: 'iframe', props: { src: 'https://evil' } },
+      { blockType: 'siteComponent', component: 'NotMine', props: {} },
+      { blockType: 'whatever', x: 1 },
+      { blockType: 'section', title: 'ok' },
+    ])
+    expect(nodes.map(n => n[0])).toEqual(['section-wrapper'])
+    expect(spy.mock.calls.map(c => String(c[0])).join('\n')).toMatch(/script.*iframe.*not-mine.*whatever/s)
+    spy.mockRestore()
+  })
+
+  it('a dropped block inside a block list is dropped, its siblings stay', () => {
+    const spy = warn()
+    const [node] = value([{ blockType: 'section', content: [{ blockType: 'siteComponent', component: 'script', props: {} }, { blockType: 'separator' }] }])
+    expect(node).toEqual(['section-wrapper', {}, ['u-separator', {}]])
+    spy.mockRestore()
+  })
+
+  it('drops onClick, v-html, style, innerHTML and their bound forms', () => {
+    const [node] = value([{ blockType: 'siteComponent', component: 'FixtureSection', props: {
+      'onClick': 'x()', 'ONMOUSEOVER': 'x()', 'v-html': '<b>', ':onClick': 'x', ':v-html': 'x', 'style': 'a:b', 'innerHTML': '<i>', 'textContent': 't', 'title': 'kept',
+    } }])
+    expect(node).toEqual(['fixture-section', { title: 'kept' }])
+  })
+
+  it('drops URL props that are not http(s), relative, anchor, mailto or tel', () => {
+    const [node] = value([{ blockType: 'siteComponent', component: 'FixtureSection', props: {
+      'href': ' JavaScript:alert(1)', 'src': 'data:text/html,x', 'to': 'vbscript:x', 'url': 'file:///etc', ':href': '"javascript:x"',
+      'links': [{ to: 'javascript:x', label: 'L' }, { to: '/ok' }],
+    } }])
+    expect(node).toEqual(['fixture-section', { ':links': '[{"label":"L"},{"to":"/ok"}]' }])
+  })
+
+  it('still renders allowed URLs and components', () => {
+    const urls = ['https://a.example/x', 'http://a', '/rel', '#top', 'mailto:a@b.c', 'tel:+1', 'HTTPS://A']
+    for (const href of urls) {
+      expect(value([{ blockType: 'button', link: { href, label: 'Go' } }])[0]).toEqual(['u-button', { href, label: 'Go' }])
+    }
+    expect(value([{ blockType: 'image', image: 'https://cms/a.png', alt: 'a' }])[0]).toEqual(['prose-img', { src: 'https://cms/a.png', alt: 'a' }])
+  })
+
+  it('a site component not in the site list is dropped', () => {
+    const spy = warn()
+    expect(value([{ blockType: 'siteComponent', component: 'FixtureSection', props: {} }], [])).toEqual([])
+    spy.mockRestore()
   })
 })

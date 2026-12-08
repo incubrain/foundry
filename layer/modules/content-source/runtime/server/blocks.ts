@@ -8,6 +8,7 @@
 import type { ContentBlock, ContentPage } from '../types'
 import { BLOCK_COMPONENTS } from '../block-components'
 import { htmlToMinimark } from './html'
+import { cleanValue, isUnsafeKey, isUnsafeUrlProp } from './safe'
 
 export { BLOCK_COMPONENTS }
 
@@ -55,6 +56,8 @@ function plain(value: unknown): unknown {
 /** MDC passes a non-string prop as `:name="<json>"`. */
 function setProp(props: Record<string, unknown>, key: string, value: unknown) {
   if (value === null || value === undefined || value === '') return
+  if (isUnsafeKey(key) || isUnsafeUrlProp(key, value)) return
+  value = cleanValue(value)
   if (typeof value === 'string') props[key] = value
   else props[`:${key}`] = JSON.stringify(value)
 }
@@ -91,9 +94,18 @@ function resolve(block: ContentBlock): { tag: string, fields: Record<string, unk
   }
 }
 
-function blockNodes(block: ContentBlock): Minimark[] {
+/** The tags a block may render as: the contract's components, `NuxtImg`, and the site's own `components/content/*`. */
+export function allowedTags(siteComponents: Iterable<string> = []): Set<string> {
+  return new Set([...Object.values(BLOCK_COMPONENTS), 'NuxtImg', ...siteComponents].map(kebab))
+}
+
+function blockNodes(block: ContentBlock, allowed: Set<string>): Minimark[] {
   if (block.blockType === 'prose') return htmlToMinimark(String(block.body_html ?? block.content_html ?? '')).value as Minimark[]
   const { tag, fields } = resolve(block)
+  if (!allowed.has(tag)) {
+    console.warn(`[cms] block "${block.blockType}" renders as <${tag}>, which this site does not allow; dropped`)
+    return []
+  }
   const props: Record<string, unknown> = {}
   const main: Minimark[] = []
   const named: Minimark[] = []
@@ -107,7 +119,7 @@ function blockNodes(block: ContentBlock): Minimark[] {
     }
     else if (isLexical(value)) continue
     else if (isBlockList(value)) {
-      const children = value.flatMap(blockNodes)
+      const children = value.flatMap(b => blockNodes(b, allowed))
       if (key === 'content' || SLOT_AS_DEFAULT[block.blockType] === key) main.push(...children)
       else named.push(slot(SLOT_NAME[`${block.blockType}.${key}`] ?? key, children))
     }
@@ -120,12 +132,13 @@ function blockNodes(block: ContentBlock): Minimark[] {
 }
 
 /** A page's blocks as the `{ type: 'minimark', value }` body of a Nuxt Content document. */
-export function blocksToMinimark(blocks: ContentBlock[] | null | undefined) {
-  return { type: 'minimark' as const, value: (blocks ?? []).flatMap(blockNodes) }
+export function blocksToMinimark(blocks: ContentBlock[] | null | undefined, siteComponents: Iterable<string> = []) {
+  const allowed = allowedTags(siteComponents)
+  return { type: 'minimark' as const, value: (blocks ?? []).flatMap(b => blockNodes(b, allowed)) }
 }
 
 /** The Nuxt Content document shape the catch-all renders, built from a source page. */
-export function pageToDoc(page: ContentPage) {
+export function pageToDoc(page: ContentPage, siteComponents: Iterable<string> = []) {
   return {
     path: page.path,
     title: page.title,
@@ -133,6 +146,6 @@ export function pageToDoc(page: ContentPage) {
     hero: page.hero ?? false,
     seo: page.seo,
     appLayout: page.appLayout,
-    body: blocksToMinimark(page.blocks),
+    body: blocksToMinimark(page.blocks, siteComponents),
   }
 }

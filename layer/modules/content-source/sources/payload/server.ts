@@ -18,6 +18,19 @@ import { cachedPost, cachedPostSummaries, draftBySlug, draftPost, livePostFromSt
 const revalidateSecret = (event: H3Event) => String(useRuntimeConfig(event).revalidateSecret ?? '')
 const str = (v: unknown) => (typeof v === 'string' ? v : undefined)
 
+/** The preview-token check `previewPost` and `previewPage` share. `nuxt dev` may skip it, with a slug only. */
+async function checkPreviewToken(event: H3Event, collection: 'posts' | 'pages', query: Record<string, unknown>, slug: string) {
+  const token = previewTokenFrom(query)
+  if (!import.meta.dev || token.sig || !slug) {
+    const refusal = await cmsPreviewRefusal(revalidateSecret(event), collection, token)
+    if (refusal) {
+      console.warn(`[foundry-content] ${collection} draft read refused: ${refusal}`)
+      throw createError({ statusCode: 403, statusMessage: 'Draft read refused' })
+    }
+  }
+  return token
+}
+
 export default defineContentSource({
   name: 'payload',
 
@@ -28,11 +41,7 @@ export default defineContentSource({
   // Token checked by `cmsPreviewRefusal`; `nuxt dev` may skip it to read a draft by slug.
   async previewPost(event, slug, query) {
     payloadConfig(event)
-    const token = previewTokenFrom(query)
-    if (!import.meta.dev || token.sig) {
-      const refusal = await cmsPreviewRefusal(revalidateSecret(event), 'posts', token)
-      if (refusal) throw createError({ statusCode: 403, statusMessage: `Draft read refused: ${refusal}` })
-    }
+    const token = await checkPreviewToken(event, 'posts', query, slug)
     if (token.pid) return draftPost(event, token.pid, slug || undefined)
     return import.meta.dev && slug ? draftBySlug(event, slug) : null
   },
@@ -44,11 +53,7 @@ export default defineContentSource({
   // Same token rules as `previewPost`; the CMS signs `pages/<id>`.
   async previewPage(event, slug, query) {
     payloadConfig(event)
-    const token = previewTokenFrom(query)
-    if (!import.meta.dev || token.sig) {
-      const refusal = await cmsPreviewRefusal(revalidateSecret(event), 'pages', token)
-      if (refusal) throw createError({ statusCode: 403, statusMessage: `Draft read refused: ${refusal}` })
-    }
+    const token = await checkPreviewToken(event, 'pages', query, slug)
     if (token.pid) return draftPage(event, token.pid, slug || undefined)
     return import.meta.dev ? draftPageBySlug(event, slug) : null
   },
@@ -56,7 +61,10 @@ export default defineContentSource({
   async livePost(event, id, query, body) {
     payloadConfig(event)
     const refusal = await cmsPreviewRefusal(revalidateSecret(event), 'posts', { pid: id, exp: str(query.exp), sig: str(query.sig) })
-    if (refusal) throw createError({ statusCode: 403, statusMessage: `Live preview refused: ${refusal}` })
+    if (refusal) {
+      console.warn(`[foundry-content] live preview refused: ${refusal}`)
+      throw createError({ statusCode: 403, statusMessage: 'Live preview refused' })
+    }
     return livePostFromState(event, id, body)
   },
 

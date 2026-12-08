@@ -24,6 +24,12 @@ export default defineNitroPlugin((nitroApp) => {
   const on = <A extends unknown[]>(name: string, fn: (...args: A) => unknown) =>
     (nitroApp.hooks as unknown as { hook: (n: string, f: (...a: A) => unknown) => void }).hook(name, fn)
 
+  // The live posts, or none when the source is down: one warning, and the blog section is skipped.
+  const livePosts = (event: H3Event) => queryLivePosts(event).catch((error) => {
+    console.warn(`[foundry-blog] live posts unavailable, skipped: ${error instanceof Error ? error.message : String(error)}`)
+    return []
+  })
+
   // Concurrent first requests (prerender) all enter before hookOnce unregisters, hence `ready`.
   let ready = false
   nitroApp.hooks.hookOnce('request', () => {
@@ -32,7 +38,7 @@ export default defineNitroPlugin((nitroApp) => {
 
     // llms.txt — a Blog section of the live posts; none when there are none.
     on('llms:generate', async (event: H3Event, options: LlmsOptions) => {
-      const posts = await queryLivePosts(event)
+      const posts = await livePosts(event)
       // The site's own `blog` section (its title and position) is kept; its Markdown links are not.
       const index = options.sections.findIndex(s => s.contentCollection === 'blog')
       const previous = index >= 0 ? options.sections[index] : undefined
@@ -54,8 +60,8 @@ export default defineNitroPlugin((nitroApp) => {
 
     // llms-full.txt — each live post's body as Markdown, in the raw route's format.
     on('llms:generate:full', async (event: H3Event, _options: unknown, contents: string[]) => {
-      for (const summary of await queryLivePosts(event)) {
-        const post = await findLivePost(event, summary.path)
+      for (const summary of await livePosts(event)) {
+        const post = await findLivePost(event, summary.path).catch(() => null)
         if (!post) continue
         const body = (await stringifyMarkdown(decompressTree(post.body as Tree), {})) ?? ''
         contents.push(body.startsWith('# ') ? body : `# ${post.title}\n\n${post.description ? `> ${post.description}\n\n` : ''}${body}`)
@@ -67,7 +73,7 @@ export default defineNitroPlugin((nitroApp) => {
   on('sitemap:input', async (ctx: { urls: { loc: string }[], event?: H3Event }) => {
     if (!ctx.event) return
     const known = new Set(ctx.urls.map(u => u.loc))
-    for (const post of await queryLivePosts(ctx.event)) {
+    for (const post of await livePosts(ctx.event)) {
       if (!known.has(post.path)) ctx.urls.push({ loc: post.path, lastmod: post.updatedAt || post.publishAt } as { loc: string })
     }
   })

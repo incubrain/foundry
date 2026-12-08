@@ -6,6 +6,9 @@
 
 * **blog:** posts come from a content source, not Markdown. The blog module no longer reads a Nuxt Content `blog` collection, and `foundry-blog` no longer writes Markdown files or commits. `foundry.content.source` picks the source: `payload` (the default), `fixture` (a JSON file, no CMS), or a folder of your own (`server.ts` plus an optional `writer.mjs`). (product-validator-0bj.3)
 * **blog:** the `foundry-blog` git flags are gone (`--dir`, `--branch`, `--push`, `--no-commit`, `--author`). Its commands are `list | get | status | upsert | publish | schedule | unpublish | mcp`. `upsert` always saves a draft and returns a `previewUrl`; `publish` and `schedule` need a publisher key on Payload. (product-validator-0bj.1, product-validator-0bj.2)
+* **blog:** `queryCollection('blog')`, a site's `blog` collection in `content.config.ts` and its `content/blog/*.md` no longer feed anything. Remove them.
+* **blog:** every blog-enabled site now serves `POST /api/cms/revalidate` and `<preview>/**` (default `/preview/**`). Drop any own routes at those paths.
+* **blog:** `NUXT_REVALIDATE_SECRET` now does two jobs: it authenticates the CMS publish hook and verifies preview links. Set it to the tenant secret.
 * **blog:** the upsert input drops `draft`, `canonical`, `image` and `source`. It gains `baseVersion`: a send whose post was edited in the CMS since that version is refused as `record-dirty`.
 
 ### Features
@@ -14,6 +17,9 @@
 * **blog:** the preview page's head matches the live post's, robots aside: canonical, og:url, absolute og:image, og:site_name. A post with no cover gets the generated share card. `BlogPostView` renders a post from a prop. (product-validator-0bj.7)
 * **content:** `foundry.content.pages: true` serves pages from the source and falls back to the Markdown page, so a site can move page by page. CMS blocks render through the same component resolution as Markdown. The off-by-default setting changes nothing for sites that leave it off. (product-validator-0bj.4)
 * **content:** with `foundry.content.pages` on, search, navigation, the link lookup, raw `.md` URLs, llms.txt, the sitemap and the page MCP tools include source pages. (product-validator-0bj.5)
+
+* **content-source:** a published read serves its last good copy while the CMS is down; a server with no cached copy answers 502.
+* **content-source:** CMS content is sanitised. A page block may only render the contract's components and the site's own `components/content/*`, with no event, `v-*`, `style` or non-http(s)/relative URL props. Rich text drops script, frame and form elements, `on*`, `style` and `srcdoc` attributes, and unsafe `href`/`src`. A source error no longer fails llms-full.txt or the sitemap, and the preview page sends `x-robots-tag: noindex, nofollow` itself.
 
 ### Upgrading
 

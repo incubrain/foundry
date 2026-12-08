@@ -40,9 +40,18 @@ export default defineNuxtModule<ContentSourceModuleOptions>({
         `  const source: import('${resolver.resolve('./runtime/types')}').ContentSource`,
         `  export default source`,
         `}`,
+        `declare module '#foundry/content-components' {\n  const names: string[]\n  export default names\n}`,
         content.source === 'fixture' ? `declare module '#foundry/content-fixture' {\n  const data: import('${resolver.resolve('./sources/fixture/types')}').ContentFixture\n  export default data\n}` : '',
       ].join('\n'),
     }, { nitro: true, nuxt: true })
+
+    // The site's own `components/content/*` (set by `components:extend` below), which a CMS
+    // page may name besides BLOCK_COMPONENTS. Lazy: Nitro reads it when it bundles.
+    const siteComponents = new Set<string>()
+    nuxt.hook('nitro:config', (config) => {
+      config.virtual ||= {}
+      config.virtual['#foundry/content-components'] = () => `export default ${JSON.stringify([...siteComponents])}`
+    })
 
     // Layer server code imports the source on every site; with no reader on it is `none`.
     if (!blog && !content.pages) {
@@ -129,7 +138,9 @@ export default defineNuxtModule<ContentSourceModuleOptions>({
       const named = new Set([...Object.values(BLOCK_COMPONENTS), 'NuxtImg'])
       nuxt.hook('components:extend', (components) => {
         for (const component of components as { pascalName: string, filePath: string, global?: boolean | 'sync' }[]) {
-          if (named.has(component.pascalName) || /[\\/]components[\\/]content[\\/]/.test(component.filePath)) component.global = true
+          const own = /[\\/]components[\\/]content[\\/]/.test(component.filePath)
+          if (own) siteComponents.add(component.pascalName)
+          if (named.has(component.pascalName) || own) component.global = true
         }
       })
       extendPages((pages) => {
@@ -138,9 +149,9 @@ export default defineNuxtModule<ContentSourceModuleOptions>({
     }
 
     // Drafts: never indexed, cached, prerendered or in the sitemap. `robots: false`
-    // gives a noindex meta and `X-Robots-Tag: noindex, nofollow` (@nuxtjs/robots).
+    // gives a noindex meta (@nuxtjs/robots); the header is set here so it holds without it.
     nuxt.options.routeRules = defu(nuxt.options.routeRules, {
-      [`${preview}/**`]: { robots: false, prerender: false, headers: { 'cache-control': 'private, no-store' } },
+      [`${preview}/**`]: { robots: false, prerender: false, headers: { 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex, nofollow' } },
     })
     const sitemap = (nuxt.options as { sitemap?: { exclude?: (string | RegExp)[] } }).sitemap
     if (sitemap) sitemap.exclude = [...(sitemap.exclude ?? []), `${preview}/**`]

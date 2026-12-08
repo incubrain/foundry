@@ -1,5 +1,6 @@
 import { createError, defineEventHandler, getQuery, setHeader } from 'h3'
 import source from '#foundry/content-source'
+import siteComponents from '#foundry/content-components'
 import { pageToDoc } from '../../runtime/server/blocks'
 
 // GET /api/_foundry/content/preview?collection=posts&slug=…&<the source's token params>
@@ -11,7 +12,7 @@ export default defineEventHandler(async (event) => {
   if (query.collection === 'pages' && typeof query.slug === 'string' && source.previewPage) {
     const page = await source.previewPage(event, query.slug, query)
     if (!page) throw createError({ statusCode: 404, statusMessage: 'Preview not found' })
-    return pageToDoc(page)
+    return pageToDoc(page, siteComponents)
   }
   if (query.collection !== 'posts' || typeof query.slug !== 'string' || !source.previewPost) {
     throw createError({ statusCode: 404, statusMessage: 'Preview not found' })

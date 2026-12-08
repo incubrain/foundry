@@ -4,6 +4,7 @@ import type { Collections } from '@nuxt/content'
 import { decompressTree } from '@nuxt/content/runtime'
 import { stringifyMarkdown } from '@nuxtjs/mdc/runtime'
 import source from '#foundry/content-source'
+import siteComponents from '#foundry/content-components'
 import { pageToDoc } from '../../runtime/server/blocks'
 import { mergePages } from '../../runtime/merge-pages'
 import type { PageListing } from '../../runtime/merge-pages'
@@ -15,7 +16,7 @@ import type { PageListing } from '../../runtime/merge-pages'
 export async function findSourcePage(event: H3Event, path: string) {
   if (!source.getPage) return null
   const page = await source.getPage(event, path.replace(/^\/+|\/+$/g, ''))
-  return page ? pageToDoc(page) : null
+  return page ? pageToDoc(page, siteComponents) : null
 }
 
 /** `foundry.content.pages`: the source is asked for pages first. */

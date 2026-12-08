@@ -62,7 +62,7 @@ export default defineNitroPlugin((nitroApp) => {
       const local = new Set((await queryCollection(event, 'pages' as never).select('path' as never).all().catch(() => []) as { path: string }[]).map(row => row.path))
       for (const summary of await sourcePages(event)) {
         if (local.has(summary.path)) continue
-        const doc = await findSourcePage(event, summary.path)
+        const doc = await findSourcePage(event, summary.path).catch(() => null)
         if (doc) contents.push(await sourcePageMarkdown(doc))
       }
     })

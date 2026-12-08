@@ -37,6 +37,12 @@ interface ContentSource {
 `runtime/server/html.ts` converts rich-text HTML to it. Foundry filters by `publishAt`
 and sorts, so a source returns published posts in any order. Types: `runtime/types.ts`.
 
+## Page blocks
+
+The block tables (`BLOCK_COMPONENTS`, the slot and rename tables in `runtime/server/blocks.ts`) are the CMS page-block contract (payload-cms `docs/contract.md` section 5) and change only with it.
+
+A CMS page is untrusted input. A block renders only as a `BLOCK_COMPONENTS` component, `NuxtImg`, or a site component under `components/content/` (listed to Nitro as `#foundry/content-components`); any other block is dropped with a `console.warn`. Prop keys starting with `v-` or `on` (also after a `:`), `style`, `innerHTML` and `textContent` are dropped. `href`, `src`, `to` and `url` must start with `http(s):`, `/`, `#`, `mailto:` or `tel:`. Rich text (`runtime/server/html.ts`) drops `script`, `style`, `iframe`, `object`, `embed`, `form`, `input`, `link`, `meta` and `base` elements, `on*`, `style` and `srcdoc` attributes, and `href`/`src` failing the same URL rule. One helper holds the rules: `runtime/server/safe.ts`.
+
 ## Built-in sources
 
 - **payload**: reads the CMS REST API. Env: `NUXT_PAYLOAD_URL`, `NUXT_PAYLOAD_TENANT`,

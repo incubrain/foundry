@@ -4,6 +4,7 @@
 // (itself from AstronEra's app/utils/cms-html.ts); parsing and heading ids unchanged.
 import { compressTree } from '@nuxt/content/runtime'
 import { ELEMENT_NODE, parse, TEXT_NODE, type Node as HtmlNode } from 'ultrahtml'
+import { isSafeAttribute, UNSAFE_ELEMENTS } from './safe'
 
 interface MdcNode {
   type: 'element' | 'text'
@@ -62,10 +63,12 @@ const isFormatting = (n: MdcNode) => n.type === 'text' && !n.value?.trim() && /\
 function toMdc(node: HtmlNode, slug: (text: string) => string): MdcNode | null {
   if (node.type === TEXT_NODE) return { type: 'text', value: decodeEntities(node.value) }
   if (node.type !== ELEMENT_NODE) return null
+  if (UNSAFE_ELEMENTS.has(node.name.toLowerCase())) return null
   const attrs = Object.fromEntries(
     Object.entries(node.attributes as Record<string, string>)
       .filter(([k]) => !(DROP[node.name] ?? []).includes(k))
-      .map(([k, v]) => [k, decodeEntities(v)]),
+      .map(([k, v]) => [k, decodeEntities(v)])
+      .filter(([k, v]) => isSafeAttribute(k!, v!)),
   )
   const block = attrs['data-payload-block']
   if (block) {
