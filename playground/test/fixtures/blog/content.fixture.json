@@ -41,6 +41,23 @@
       "description": "Scheduled Post desc",
       "publishAt": "2999-01-01T09:00:00Z",
       "html": "<h1>Scheduled Post</h1><p>Body of Scheduled Post. SECRET-SCHEDULED-MARKER</p>"
+    },
+    {
+      "slug": "rich-post",
+      "title": "Rich Post",
+      "description": "Rich Post desc",
+      "publishAt": "2026-03-01T09:00:00Z",
+      "updatedAt": "2026-03-02T09:00:00Z",
+      "author": "Fixture Author",
+      "tags": [
+        "one",
+        "two"
+      ],
+      "image": {
+        "src": "/cover.png",
+        "alt": "Cover"
+      },
+      "html": "<h1>Rich Post</h1><p>Body of Rich Post.</p>"
     }
   ]
 }

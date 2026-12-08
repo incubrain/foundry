@@ -3,6 +3,7 @@ import { defineAsyncComponent } from 'vue'
 import type { BlogPost, BlogRuntimeConfig } from '../../../blog/runtime/types'
 import { useBlogSeo } from '../../../blog/runtime/composables/useBlogSeo'
 import BlogPostView from '../../../blog/runtime/components/BlogPostView.vue'
+import BlogShareCard from '../../../blog/runtime/components/BlogShareCard.vue'
 import type { ContentSourceRuntimeConfig } from '../types'
 
 // The secret preview page: `<preview>/posts/<slug>?<the source's token params>`. The
@@ -26,19 +27,27 @@ if (error.value || !initial.value) {
 const Live = livePreview ? defineAsyncComponent(() => import('../components/PostLivePreview.vue')) : null
 
 // Same head as the live post (robots aside: routeRules give <preview>/** its noindex).
-useBlogSeo(initial.value, { path: `${prefix}/${slug}` })
+const livePath = `${prefix}/${slug}`
+useBlogSeo(initial.value, { path: livePath })
 </script>
 
 <template>
-  <component
-    :is="Live"
-    v-if="Live"
-    :initial="initial!"
-    :token="{ exp: String(route.query.exp ?? ''), sig: String(route.query.sig ?? '') }"
-  />
-  <BlogPostView
-    v-else-if="initial"
-    :post="initial"
-    data-cms-preview
-  />
+  <div>
+    <component
+      :is="Live"
+      v-if="Live"
+      :initial="initial!"
+      :token="{ exp: String(route.query.exp ?? ''), sig: String(route.query.sig ?? '') }"
+    />
+    <BlogPostView
+      v-else-if="initial"
+      :post="initial"
+      data-cms-preview
+    />
+    <BlogShareCard
+      v-if="initial && !initial.image"
+      :post="initial"
+      :path="livePath"
+    />
+  </div>
 </template>

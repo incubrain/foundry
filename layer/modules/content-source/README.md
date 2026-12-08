@@ -1,0 +1,61 @@
+# Content Source
+
+Where Foundry reads its content from. The blog reads posts from the active source; the
+source also owns the secret preview pages, live preview and the CMS publish hook.
+
+## Site options (`nuxt.config.ts`, `foundry.content`)
+
+| Option | Default | Meaning |
+|---|---|---|
+| `source` | `'payload'` | `'payload'` (built in), `'fixture'` (built in, no CMS), or a folder path relative to the site root |
+| `fixture` | `'content.fixture.json'` | The fixture source's data file |
+| `pages` | `false` | Serve pages from the source (the Markdown pages collection stays for now) |
+| `preview` | `'/preview'` | Base of the preview pages. Must equal the CMS tenant's `previewUrl` path |
+
+## A source is a folder
+
+```
+<folder>/server.ts   default export defineContentSource({...})   Nitro, read side
+<folder>/writer.mjs  export createWriter(env)                    foundry-blog, write side (optional)
+```
+
+Foundry aliases `#foundry/content-source` to `<folder>/server`.
+
+```ts
+interface ContentSource {
+  name: string
+  listPosts(event): Promise<BlogPostSummary[]>              // published posts
+  getPost(event, slug): Promise<BlogPost | null>            // one published post
+  previewPost?(event, slug, query): Promise<BlogPost | null> // a draft; throw 403 if the token is refused
+  livePost?(event, id, query, body): Promise<BlogPost>      // CMS admin frame: form state -> post
+  getPage?/listPages?/previewPage?                          // pages, when foundry.content.pages is on
+  revalidate?(event): Promise<{ revalidated: boolean, keys: string[], reason?: string }>
+}
+```
+
+`BlogPost.body` is minimark (`{ type: 'minimark', value }`), as Nuxt Content stores it.
+`runtime/server/html.ts` converts rich-text HTML to it. Foundry filters by `publishAt`
+and sorts, so a source returns published posts in any order. Types: `runtime/types.ts`.
+
+## Built-in sources
+
+- **payload**: reads the CMS REST API. Env: `NUXT_PAYLOAD_URL`, `NUXT_PAYLOAD_TENANT`,
+  `NUXT_PAYLOAD_API_KEY` (tenant reader key), `NUXT_REVALIDATE_SECRET` (the tenant secret,
+  which signs preview links and the publish hook), optional `NUXT_PAYLOAD_LIVE_PREVIEW_URL`.
+  Preview links carry `pid, exp, sig`. Live preview streams unsaved edits into the page.
+- **fixture**: posts from `content.fixture.json` (see the blog README). Preview token:
+  `?token=fixture-preview`.
+
+## Writer
+
+`createWriter(env)` returns the operations `foundry-blog` calls: list, get, upsert (always a
+draft), publish, schedule, unpublish. The payload writer reads `FOUNDRY_CMS_URL` (falls back
+to `NUXT_PAYLOAD_URL`) and `FOUNDRY_CMS_KEY` (agent key: drafts; publisher key: publish).
+Failures throw `BlogError` from `blog/core/errors.mjs`.
+
+## Routes Foundry adds
+
+- `GET <preview>/posts/:slug?<token>`: the draft page. `noindex`, no-store, and a head equal to the live post's.
+- `GET /api/_foundry/content/preview?collection=posts&slug=...&<token>`
+- `POST /api/_foundry/content/live/:collection/:id?exp&sig`: live preview
+- `POST /api/cms/revalidate`: the CMS publish hook

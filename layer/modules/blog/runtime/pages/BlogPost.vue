@@ -2,6 +2,7 @@
 import { useBlogPost } from '../composables/useBlogPosts'
 import { useBlogSeo } from '../composables/useBlogSeo'
 import BlogPostView from '../components/BlogPostView.vue'
+import BlogShareCard from '../components/BlogShareCard.vue'
 
 const { data: post, error } = await useBlogPost(String(useRoute().params.slug))
 
@@ -13,8 +14,11 @@ useBlogSeo(post.value)
 </script>
 
 <template>
-  <BlogPostView
-    v-if="post"
-    :post="post"
-  />
+  <div v-if="post">
+    <BlogPostView :post="post" />
+    <BlogShareCard
+      v-if="!post.image"
+      :post="post"
+    />
+  </div>
 </template>

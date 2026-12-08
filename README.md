@@ -39,6 +39,19 @@ NUXT_PUBLIC_SITE_ID=my-site                # optional — defaults to the reques
 Write content under `content/`, deploy, point your consumer at
 `/api/_signals/export`. See `examples/foundry` for a complete app.
 
+### Blog (optional)
+
+Blog posts come from a content source, not Markdown files. Payload is the default:
+
+```ts
+foundry: { blog: { enabled: true } }   // plus NUXT_PAYLOAD_URL, NUXT_PAYLOAD_TENANT,
+                                       // NUXT_PAYLOAD_API_KEY, NUXT_REVALIDATE_SECRET
+```
+
+For local work without a CMS use `content: { source: 'fixture' }` and a
+`content.fixture.json`. Setup, the preview page and the `foundry-blog` CLI are in
+`layer/modules/blog/README.md`; the source interface is in `layer/modules/content-source/README.md`.
+
 ## Signal architecture
 
 Everything the site captures — analytics events *and* error/warning logs — becomes one
@@ -187,7 +200,7 @@ events: {
 ```
 layer/              The Nuxt layer — published as @incubrain/foundry
   app/              Components, composables, layouts, pages
-  modules/          events (signal capture), rss, markdown-rewrite, config, css
+  modules/          events (signal capture), rss, markdown-rewrite, config, css, blog, content-source
   server/           MCP tools, content API, caching
 examples/foundry/   Reference app — the one to copy
 playground/         Test harness (unit + nuxt + e2e specs)

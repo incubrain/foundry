@@ -5,8 +5,8 @@ import type { BlogPost } from '../types'
  * Article meta + canonical for a post. Canonical is the post's own value, else site URL +
  * path (`opts.path`, else the route's: the secret preview page passes the live post's path
  * so its head equals the live one). `og:url` follows the canonical and `og:image` is
- * absolute. A post without an image gets the layer's generated share card (the one
- * landing pages use), so every post shares with a picture.
+ * absolute. A post without an image gets the generated share card from BlogShareCard.vue,
+ * which the pages render beside the post (it needs the live path on the preview page).
  */
 export const useBlogSeo = (post: BlogPost, opts: { path?: string } = {}) => {
   const route = useRoute()
@@ -33,5 +33,4 @@ export const useBlogSeo = (post: BlogPost, opts: { path?: string } = {}) => {
   useHead({
     link: [{ rel: 'canonical', href: canonical }],
   })
-  if (!ogImage) defineOgImageComponent('Landing', { title: post.title, description: post.description })
 }

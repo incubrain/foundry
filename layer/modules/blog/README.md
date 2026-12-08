@@ -1,32 +1,18 @@
 # Blog Module
 
-A git-based blog whose posts **go live on their own**. A post is a markdown file with a
-`publishAt` time; the site decides whether it is live **per request**, so a post committed
-with a future `publishAt` stays unlisted and 404 until that moment — no rebuild, no cron.
+A blog whose posts **go live on their own**. Posts come from the **content source**
+(`foundry.content.source`): Payload by default, a JSON fixture for local work, or a
+source you plug in. A post has a `publishAt` time; the site decides whether it is live
+**per request**, so a post with a future `publishAt` stays unlisted and 404 until that
+moment: no rebuild, no cron. There is no Markdown post source.
 
-Writes come from the `foundry-blog` bin (CLI + stdio MCP server) that a producer shells
-inside the site repo. It writes the file and commits it; your normal deploy does the rest.
+Writes come from the `foundry-blog` bin (CLI + stdio MCP server), which writes through the
+source's writer. The source interface is in
+[`../content-source/README.md`](../content-source/README.md).
 
-## Consumer setup
+## Set up a new site's blog on Payload
 
-1. Declare a `blog` page collection with the shared schema (`content.config.ts`):
-
-```ts
-import { defineContentConfig, defineCollection } from '@nuxt/content'
-import { baseBlogSchema } from '@incubrain/foundry/schemas'
-
-export default defineContentConfig({
-  collections: {
-    blog: defineCollection({
-      type: 'page',
-      source: { include: 'blog/**/*.md', prefix: '/blog' },
-      schema: baseBlogSchema,
-    }),
-  },
-})
-```
-
-2. Enable the module (`nuxt.config.ts`):
+1. `nuxt.config.ts`:
 
 ```ts
 export default defineNuxtConfig({
@@ -34,8 +20,65 @@ export default defineNuxtConfig({
 })
 ```
 
-You get `/blog` (live posts, newest first), `/blog/<slug>`, and `/blog/rss.xml`. The
-collection name must be `blog`, and its `prefix` must equal `foundry.blog.prefix`.
+2. Environment (the CMS tenant for this site provides the values):
+
+| Variable | Value |
+|---|---|
+| `NUXT_PAYLOAD_URL` | The CMS base URL |
+| `NUXT_PAYLOAD_TENANT` | The tenant's slug |
+| `NUXT_PAYLOAD_API_KEY` | The tenant's reader key |
+| `NUXT_REVALIDATE_SECRET` | The tenant's secret. The CMS signs preview links and the publish hook with it |
+
+3. In the CMS, set the tenant's `previewUrl` to `<site>/preview` and `revalidateUrl` to
+   `<site>/api/cms/revalidate`. `foundry.content.preview` (default `'/preview'`) must match
+   the `previewUrl` path.
+
+## Local work without a CMS: the fixture source
+
+```ts
+export default defineNuxtConfig({
+  foundry: { blog: { enabled: true }, content: { source: 'fixture' } },
+})
+```
+
+Posts come from `content.fixture.json` in the site root (`foundry.content.fixture` renames it):
+
+```json
+{
+  "posts": [
+    {
+      "slug": "hello",
+      "title": "Hello",
+      "description": "First post",
+      "publishAt": "2026-10-20T09:00:00Z",
+      "html": "<h1>Hello</h1><p>Body.</p>",
+      "author": "Jane Doe",
+      "tags": ["guide"],
+      "image": { "src": "/hello.png", "alt": "Cover" },
+      "draft": false
+    }
+  ]
+}
+```
+
+Only `slug`, `title`, `publishAt` and `html` are required. `updatedAt` and `canonical` are
+also read. The preview link for a fixture draft is `/preview/posts/<slug>?token=fixture-preview`.
+
+## Another CMS
+
+Add a folder with a `server.ts` that default-exports `defineContentSource({...})`, and set
+`content: { source: './path/to/folder' }`. A `writer.mjs` next to it lets `foundry-blog`
+write to that CMS. See the content-source README.
+
+## Preview page
+
+`<preview>/posts/<slug>` renders a draft. The source decides who may see it (Payload: a link
+the CMS signs with the tenant secret; fixture: `?token=fixture-preview`). The page is
+`noindex` and uncached, and its head (title, description, canonical, `og:*`, article meta)
+equals the live post's, so the preview shows what will be shared. A post without a cover
+image has no `og:image`. In the CMS admin's preview frame the page also shows unsaved edits.
+
+## Options
 
 | Option | Default | Description |
 |---|---|---|
@@ -47,7 +90,7 @@ collection name must be `blog`, and its `prefix` must equal `foundry.blog.prefix
 | `foundry.blog.readingWidth` | unset (`max-w-3xl`) | Post body column width, any CSS length (e.g. `'680px'`) |
 | `foundry.blog.typography` | `false` | Reading typography on the post body (19px / 1.75, paragraph rhythm, h2/h3) |
 
-Every option below is opt-in: a site that sets none of them renders exactly as before.
+Every option above is opt-in: a site that sets none of them renders exactly as before.
 
 ## Page copy and labels (`content/config/site.yml`)
 
@@ -84,8 +127,7 @@ What each key drives:
   `author` is set, a label eyebrow took the date's place, or `readTime` is on. The name is
   the post's `author`, else `blog.author.name`.
 
-**Read time** is computed once per post at build (`ceil(words / 230)`, at least 1) and
-stored as `readTime`; a post that sets `readTime` in frontmatter keeps its own value.
+**Read time** is computed by the source per post (`ceil(words / 230)`, at least 1).
 
 ## Extension points
 
@@ -118,7 +160,7 @@ The reading typography reads `--foundry-reading-size`, `--foundry-reading-leadin
 
 | State | When | Visible? |
 |---|---|---|
-| `draft` | `draft: true`, or `publishAt` missing/invalid | never |
+| `draft` | the post is a draft, or `publishAt` missing/invalid | never |
 | `scheduled` | `draft: false` and `publishAt` is in the future | never |
 | `live` | `draft: false` and `publishAt <= now` | everywhere |
 
@@ -127,8 +169,9 @@ The reading typography reads `--foundry-reading-size`, `--foundry-reading-leadin
 - Draft wins over everything. A bad `publishAt` fails **closed** (draft).
 - "Now" is the request time: `isLive(post, new Date())` in JS
   (`core/post.mjs`). Never compare `publishAt` in SQL — mixed offsets do not sort as strings.
-- The post file must be **deployed** before it can go live. Committing is the publishing
-  step; the schedule only controls *when* an already-deployed post appears.
+- Publishing in the CMS (or `foundry-blog publish`) is the publishing step; the schedule
+  only controls *when* a published post appears. The CMS calls `/api/cms/revalidate` to
+  clear the site's caches.
 - `/blog`, `/blog/**` and `/raw/blog/**` are never prerendered (`routeRules` +
   `nitro.prerender.ignore`, so `crawlLinks` in CI cannot bake them either) and the pages
   send `Cache-Control: public, max-age=0, must-revalidate`. If a CDN sits in front, do
@@ -140,85 +183,64 @@ The reading typography reads `--foundry-reading-size`, `--foundry-reading-leadin
 
 ## `foundry-blog` bin
 
-Installed as `foundry-blog` from `@incubrain/foundry` (`npx foundry-blog …`). Plain ESM,
-no TypeScript. stdout is **one JSON object**.
+Installed as `foundry-blog` from `@incubrain/foundry` (`npx foundry-blog ...`). It writes
+through the content source's writer (`--source`, else `FOUNDRY_CONTENT_SOURCE`, else
+`payload`). stdout is **one JSON object**.
 
 ```bash
 foundry-blog list
 foundry-blog get <slug>
-echo '{"title":"Hello","body":"# Hi","publishAt":"2026-10-20T09:00:00Z"}' | foundry-blog upsert
+echo '{"title":"Hello","body":"# Hi"}' | foundry-blog upsert   # always saved as a draft
+foundry-blog publish <slug>
 foundry-blog schedule <slug> --at 2026-10-20T09:00:00Z
-foundry-blog unpublish <slug>
+foundry-blog unpublish <slug> [--at <iso>]
 foundry-blog mcp          # stdio MCP server
 ```
 
-Flags: `--root <site repo>` (default cwd), `--dir <content dir>` (default `content/blog`),
-`--branch <name>` (refuse unless HEAD is that branch), `--no-commit`, `--push` (push the
-current branch to its upstream after the commit; off by default),
-`--author "Name <email>"` (passed to `git commit --author`).
+Payload writer environment:
 
-`upsert` input: `{slug?, title, description?, body, publishAt?, draft?, canonical?, author?, tags?, image?, source?}`.
-`slug` defaults to a slug of the title (a non-Latin title needs an explicit `slug`).
-`publishAt` defaults to **now on create**; on update, absent fields keep their stored
-value and `null` clears one. Identical content is `changed: false` with no commit.
-Output: `{ok, slug, path, state, publishAt, commit, pushed, changed}`; commits only that
-path with `blog: <created|updated> <slug> (<state>, <publishAt>)`.
+| Variable | Value |
+|---|---|
+| `FOUNDRY_CMS_URL` | The CMS base URL; falls back to `NUXT_PAYLOAD_URL` |
+| `FOUNDRY_CMS_KEY` | An **agent key** (drafts only) or a **publisher key** (also publish, schedule, unpublish) |
 
-Refusals print `{ok:false, error, message}` and exit **2**: `invalid`, `no-post`,
-`not-a-repo`, `record-dirty` (the target file has uncommitted changes), `wrong-branch`,
-`commit-failed` (a hook or git identity rejected it; the write is rolled back),
-`push-failed` (the commit is kept; its sha is in the payload).
+`upsert` never publishes; an agent key is enough to draft. `publish`, `schedule` and
+`unpublish` need a publisher key. `--at` takes an ISO 8601 time; `schedule` publishes then.
+Refusals print `{ok:false, error, message}` and exit **2**.
 
 ### MCP
 
-`foundry-blog mcp --root <site repo>` serves `list_posts`, `get_post`, `upsert_post`,
-`schedule_post`, `unpublish_post` over stdio, calling the same functions. The flags above
-set the defaults for every tool call. Project `.mcp.json`:
+`foundry-blog mcp` serves the same operations as tools over stdio. Project `.mcp.json`:
 
 ```json
 {
   "mcpServers": {
     "foundry-blog": {
       "command": "npx",
-      "args": ["foundry-blog", "mcp", "--root", ".", "--branch", "main"]
+      "args": ["foundry-blog", "mcp"],
+      "env": { "FOUNDRY_CMS_URL": "https://cms.example.com", "FOUNDRY_CMS_KEY": "<agent key>" }
     }
   }
 }
 ```
 
-## Leaks closed
+## Where hidden posts could leak
 
-A scheduled post is in the repo and in the built content DB, so every surface that can read
-the DB needs a liveness filter. Each one filters the **row** it is about to return, never the
-request URL: Nitro routes many spellings of one path (percent-encoded, trailing slash,
-`/index`) to the same handler, so a URL pattern always misses one.
+A source answers published posts only, and the blog filters liveness again per request in
+JS (`isLive`). Every surface filters the **row** it is about to return, never the request
+URL: Nitro routes many spellings of one path to the same handler.
 
 | Surface | Handling |
 |---|---|
 | `/blog`, `/blog/<slug>`, `/blog/rss.xml` | filtered per request in JS |
-| `/raw/blog/<slug>.md` | the blog's own route (`server/routes/raw.md.get.ts`) serves live posts only; `blog` is in `llms.contentRawMarkdown.excludeCollections`, so Nuxt Content's raw route never sees the collection |
-| `/api/_foundry/content/page\|surround?collection=blog` | the handlers filter rows: a hidden post answers like a missing one, and `surround` drops hidden posts before picking neighbours |
-| `/__nuxt_content/blog/sql_dump.txt`, `/__nuxt_content/blog/query` | `server/middleware/content-guard.ts` returns 404 to every outside request, and the dump is never prerendered into `.output/public` |
-| `llms.txt` / `llms-full.txt` (auto-sections from page collections) | `server/plugins/discovery.ts` drops hidden posts' links and bodies, and links live posts to `/raw/blog/<slug>.md` |
-| sitemap | live posts are added through the `sitemap:input` hook; scheduled ones never are |
-| `markdown-rewrite` (`.md`, `Accept: text/markdown`) | queries the `pages` collection only, and steps aside for the blog prefix |
-| MCP `list-pages` / `get-page` | `pages` collection only |
+| `/raw/blog/<slug>.md` | the blog's own route serves live posts only |
+| `llms.txt` / `llms-full.txt` | `server/plugins/discovery.ts` lists live posts, linked to `/raw/blog/<slug>.md` |
+| sitemap | live posts are added through the `sitemap:input` hook |
+| `<preview>/posts/<slug>` | the source's token check; `noindex`, no-store |
 
-**How the content guard tells SSR from a visitor.** Server-side `queryCollection(event, 'blog')`
-reaches the dump and query endpoints through an in-process `event.$fetch`; the browser never
-needs them (blog pages read `/api/_foundry/blog/*`). The middleware marks every request it sees
-and lets a `/__nuxt_content/blog/*` request through only when its parent request carries the
-mark. That relies on a Nitro 2 internal (the local fetch passes the parent's `event.context` as
-`req.__unenv__`), so it fails closed: if an upgrade breaks it, blog pages stop rendering and
-nothing leaks. `playground/test/e2e/blog-liveness.e2e.spec.ts` pins both halves, along with
-every bypass URL from the 0.11.0 audit.
+Scheduling is a visibility rule, **not secrecy**: do not put an embargoed secret in a
+scheduled post. `playground/test/e2e/blog-liveness.e2e.spec.ts` pins the URL spellings;
+`playground/test/e2e/blog-preview-head.e2e.spec.ts` pins preview/live head parity.
 
-**Still open.** A page that queries the blog collection in the browser (`queryCollection('blog')`,
-or `appConfig.content.searchable` including `blog`) gets a 404 instead of data. On the
-Cloudflare preset Nuxt Content ships each dump as a static asset, which no middleware can
-guard. Scheduling is a visibility rule, **not secrecy**: do not put an embargoed secret in a
-scheduled post; keep it on an unmerged branch until it should be public.
-
-The llms.txt / llms-full.txt filter registers its hooks on the first request, so they run
-after Nuxt Content's whatever order Nitro registers plugins in (an installed package
-differs from the workspace). `pnpm smoke:packed` checks it on a packed tarball.
+The llms.txt / llms-full.txt filter registers its hooks on the first request.
+`pnpm smoke:packed` checks it on a packed tarball.
