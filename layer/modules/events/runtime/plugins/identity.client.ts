@@ -6,6 +6,7 @@ import {
   createOutboundEmitter,
   createSectionTracker,
 } from '../utils/identity'
+import { createBookingEmitter } from '../utils/booking'
 
 /** Matches SectionWrapper's own intersection threshold. */
 const SECTION_THRESHOLD = 0.25
@@ -66,6 +67,17 @@ export default defineNuxtPlugin({
     })
 
     useEventListener(document, 'click', onOutboundClick, { capture: true, passive: true })
+
+    // === booking_click ===
+    // One row per click on a wa.me / tel: / data-booking link
+    // (product-validator-j9u.7). Rides the same queue as ui.outbound, so a
+    // same-tab handoff still flushes on pagehide; visitor.class is stamped
+    // at ingest, which is what makes agent-completed bookings countable.
+    const onBookingClick = createBookingEmitter(
+      ({ channel, target, source }) => emit({ type: 'booking_click', target, data: { channel, source } }),
+      { referrer: document.referrer, search: window.location.search, selfHost: window.location.hostname },
+    )
+    useEventListener(document, 'click', onBookingClick, { capture: true, passive: true })
 
     // === ui.section ===
     if (typeof IntersectionObserver !== 'undefined') {

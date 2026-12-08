@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ContentNavigationItem } from '@nuxt/content'
+import type { ArticleSchemaPage } from '../composables/useArticleSchema'
 
 // See default.vue for why the layout fetches its own page data
 // (useAsyncData dedupes — this is a cache hit, not a second request).
@@ -27,6 +28,9 @@ const { data: surround } = await useFetch<Array<ContentNavigationItem | null>>(
     watch: [() => route.path, collection],
   },
 )
+
+// Article + author Person into the page's schema graph (product-validator-j9u.4).
+useArticleSchema(article as Ref<ArticleSchemaPage | null>)
 
 watchEffect(() => {
   if (!article.value) return

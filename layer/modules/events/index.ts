@@ -9,6 +9,7 @@ import {
   addTypeTemplate,
 } from '@nuxt/kit'
 import type { ModuleOptions } from './runtime/types/events'
+import { SIGNAL_EXPORT_ROUTE } from '../../shared/constants'
 
 // Kept in sync with `DEFAULT_SIGNAL_CAPACITY` in ./server/utils/signal-buffer.ts.
 // Not imported directly: that file is nitro-server-only (relies on h3/nitro
@@ -117,7 +118,7 @@ declare module 'nuxt/app' {
       })
 
       addServerHandler({
-        route: '/api/_signals/export',
+        route: SIGNAL_EXPORT_ROUTE,
         method: 'get',
         handler: resolver.resolve('./server/handlers/signals-export.get'),
       })

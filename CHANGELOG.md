@@ -13,6 +13,13 @@
 
 ### Features
 
+* **seo:** core schema `@graph` on every page — WebSite, WebPage, BreadcrumbList, the identity with sameAs — plus a type set picked by `kind` in `config/site.yml` (LocalBusiness/LodgingBusiness with Offers, Events and ReserveAction; SoftwareApplication; Product) from a new business-facts block (product-validator-j9u.5)
+* **seo:** Article + author Person schema from post frontmatter `date`, `updated`, `author` (product-validator-j9u.4)
+* **events:** `referral: { class, source }` on `page_request` rows classifies answer-engine, search and social referrers (product-validator-j9u.1)
+* **events:** `booking_click` Site Event on every wa.me, tel: and `data-booking` link, with landing source (product-validator-j9u.7)
+* **layer:** `BookingLink` component — prefilled wa.me / tel: / booking-page link from business facts (product-validator-2z0.1)
+* **seo:** sitemap `lastmod` from content `updated ?? date`; opt-in IndexNow ping on deploy (`indexNow.key` / `NUXT_INDEX_NOW_KEY`) (product-validator-j9u.3)
+* **cli:** `foundry-launch-check <url>` verifies the discovery launch checklist and exits 1 on any fail (product-validator-j9u.2)
 * **content-source:** a swappable content source with Payload built in: cached published reads, a signed secret preview page at `<foundry.content.preview>/posts/<slug>` (default `/preview`; noindex, no-store), live preview from the CMS admin, and the publish hook at `POST /api/cms/revalidate`. (product-validator-2su.17, product-validator-2su.18)
 * **blog:** the preview page's head matches the live post's, robots aside: canonical, og:url, absolute og:image, og:site_name. A post with no cover gets the generated share card. `BlogPostView` renders a post from a prop. (product-validator-0bj.7)
 * **content:** `foundry.content.pages: true` serves pages from the source and falls back to the Markdown page, so a site can move page by page. CMS blocks render through the same component resolution as Markdown. The off-by-default setting changes nothing for sites that leave it off. (product-validator-0bj.4)
@@ -22,6 +29,11 @@
 * **content-source:** CMS content is sanitised. A page block may only render the contract's components and the site's own `components/content/*`, with no event, `v-*`, `style` or non-http(s)/relative URL props. Rich text drops script, frame and form elements, `on*`, `style` and `srcdoc` attributes, and unsafe `href`/`src`. A source error no longer fails llms-full.txt or the sitemap, and the preview page sends `x-robots-tag: noindex, nofollow` itself.
 
 * **blog:** when the source fails, the list and post pages show an error page with the source's 5xx status. The list no longer renders as empty, and a post no longer answers 404, so an outage never looks like deleted content.
+
+### Changes
+
+* **content:** `business.legalName`, `foundingYear`, `logo` and `mission` are now optional; only `name` is required.
+* **seo:** `useFaqSchema` docs no longer present FAQPage as a rich-result feature (Google ended FAQ rich results on 7 May 2026); behaviour unchanged.
 
 ### Upgrading
 
@@ -39,6 +51,7 @@ Every site that enables the blog (`foundry.blog.enabled`) has to move its posts 
 * **astronera-website, udmal** (0.9.0, own `layers/payload`, blog off): nothing breaks on upgrade (udmal `feat/site` built and served `/`, `/sitemap.xml`, `/llms.txt` on this release, 8 Dec 2026). If either turns the Foundry blog on, its own `/api/cms/revalidate` and preview routes collide with Foundry's. Remove its copies and move to the content source.
 * **Tests and local work without a CMS:** set `foundry: { content: { source: 'fixture' } }` and add a `content.fixture.json` (see `layer/modules/content-source/README.md`).
 * **Pages:** nothing to do yet. The Markdown pages collection stays. Turn on `foundry.content.pages` only once a site's sections have CMS forms (product-validator-0bj.12).
+
 
 ## [0.11.0](https://github.com/incubrain/foundry/compare/v0.10.0...v0.11.0) (2026-11-06)
 

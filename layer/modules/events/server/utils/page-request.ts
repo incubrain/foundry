@@ -3,6 +3,8 @@ import type { H3Event } from 'h3'
 import type { VisitorClass } from '../../runtime/types/signal'
 import { appendSignal } from './signal-buffer'
 import { describeVisitor } from './visitor-class'
+import { classifyReferral } from '../../../../shared/referrers'
+import type { Referral } from '../../../../shared/referrers'
 
 /**
  * Server-side page-visit capture — the ingest path for visitors that never run
@@ -151,6 +153,18 @@ export function pageRequestFormat(candidate: PageRequestCandidate): 'markdown' |
   if (pathname.endsWith('.md') || AGENT_DOCUMENT_PATHS.has(pathname)) return 'markdown'
   if (candidate.accept?.includes('text/markdown')) return 'markdown'
   return 'html'
+}
+
+/**
+ * Referral class for a document GET (product-validator-j9u.1): the Referer
+ * host, or the landing URL's `utm_source` when an AI browser stripped the
+ * Referer. Same-host referrers are navigation, not referrals. Pure so the
+ * taxonomy wiring is testable without an H3 event.
+ */
+export function pageRequestReferral(path: string, referer?: string | null, selfHost?: string | null): Referral | undefined {
+  const query = path.includes('?') ? path.slice(path.indexOf('?') + 1) : ''
+  const utmSource = new URLSearchParams(query).get('utm_source')
+  return classifyReferral({ referrer: referer, utmSource, selfHost })
 }
 
 /** Query string stripped: `page` matches `pageContext()` on the client, which reports `location.pathname`. */
@@ -336,12 +350,18 @@ export function capturePageRequest(event: H3Event): void {
 
     if (!isPageRequest(candidate)) return
 
+    const referer = getHeader(event, 'referer')
+    const referral = pageRequestReferral(event.path, referer, getHeader(event, 'x-forwarded-host') ?? getHeader(event, 'host'))
+
     void appendSignal({
       kind: 'event',
       name: 'page_request',
       visitor: describeVisitor(userAgent),
       page: pageFromPath(event.path),
-      referrer: truncate(getHeader(event, 'referer'), MAX_REFERRER),
+      referrer: truncate(referer, MAX_REFERRER),
+      // Answer-engine referral class (product-validator-j9u.1); omitted, not
+      // nulled, for direct/same-site visits so the row shape stays additive.
+      ...(referral ? { referral } : {}),
       data: {
         userAgent: truncate(userAgent, MAX_USER_AGENT) ?? null,
         // Additive field, no schema migration needed (`data` is a free-form

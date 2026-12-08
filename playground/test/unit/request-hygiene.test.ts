@@ -115,6 +115,14 @@ describe('request id stamping on rows', () => {
     expect(appended()[0]).toMatchObject({ name: 'page_request', data: { requestId: 'trace-abcdef12' } })
   })
 
+  it('stamps referral on page_request rows from the Referer, and none for same-site (product-validator-j9u.1)', () => {
+    capturePageRequest(makeEvent({ url: '/rooms', headers: { accept: 'text/html', host: 'udmal.test', referer: 'https://chatgpt.com/c/1' } }))
+    capturePageRequest(makeEvent({ url: '/rooms', headers: { accept: 'text/html', host: 'udmal.test', referer: 'https://udmal.test/' } }))
+
+    expect(appended()[0]).toMatchObject({ name: 'page_request', referral: { class: 'ai-assistant', source: 'chatgpt' } })
+    expect(appended()[1]).not.toHaveProperty('referral')
+  })
+
   it('stamps data.requestId on mcp_tool_called rows, sharing the request\'s id', () => {
     const event = makeEvent({ method: 'POST', url: '/mcp', headers: { 'x-request-id': 'trace-abcdef12' } })
     captureMcpToolCall('get-page', { path: '/a' }, event)

@@ -24,6 +24,10 @@ mockNuxtImport('useSchemaOrg', () => (nodes: Node[]) => emitted.push(nodes))
 mockNuxtImport('defineWebSite', () => (input: Record<string, unknown> = {}) => ({ '@type': 'WebSite', ...input }))
 mockNuxtImport('defineWebPage', () => (input: Record<string, unknown> = {}) => ({ '@type': 'WebPage', ...input }))
 mockNuxtImport('defineOrganization', () => (input: Record<string, unknown> = {}) => ({ '@type': 'Organization', ...input }))
+mockNuxtImport('defineLocalBusiness', () => (input: Record<string, unknown> = {}) => ({ '@type': 'LocalBusiness', ...input }))
+mockNuxtImport('defineEvent', () => (input: Record<string, unknown> = {}) => ({ '@type': 'Event', ...input }))
+mockNuxtImport('defineSoftwareApp', () => (input: Record<string, unknown> = {}) => ({ '@type': 'SoftwareApplication', ...input }))
+mockNuxtImport('defineProduct', () => (input: Record<string, unknown> = {}) => ({ '@type': 'Product', ...input }))
 
 const types = () => emitted.flat().map(node => node['@type'])
 
@@ -65,8 +69,8 @@ describe('useOrganizationSchema — business config present', () => {
       { github: 'https://github.com/incubrain/foundry', blank: '' },
     )
 
-    expect(types()).toEqual(['Organization'])
-    const org = emitted[0]![0]!
+    expect(types()).toEqual(['WebSite', 'WebPage', 'Organization'])
+    const org = emitted[0]![2]!
     expect(org.name).toBe('Foundry Playground')
     expect(org.legalName).toBe('Foundry Playground Ltd.')
     expect(org.foundingDate).toBe('2024')
@@ -77,6 +81,46 @@ describe('useOrganizationSchema — business config present', () => {
   it('omits keys the site config does not set rather than emitting empty strings', () => {
     useOrganizationSchema({ name: 'Bare Co' }, undefined)
 
-    expect(Object.keys(emitted[0]![0]!)).toEqual(['@type', 'name'])
+    expect(Object.keys(emitted[0]![2]!)).toEqual(['@type', 'name'])
+  })
+})
+
+// product-validator-j9u.5: the site `kind` in config/site.yml picks the type set.
+describe('useOrganizationSchema — site kind type sets', () => {
+  const facts = {
+    name: 'River Stay',
+    telephone: '+91 98765 43210',
+    offers: [{ name: 'Room', price: 3500, currency: 'INR' }],
+    events: [{ name: 'Star night', startDate: '2027-01-10' }],
+  }
+
+  it('emits one graph: core nodes, a LocalBusiness identity and Events for local-lodging', () => {
+    useOrganizationSchema(facts, undefined, 'local-lodging')
+
+    expect(emitted).toHaveLength(1)
+    // The facts' own @type (Organization + LocalBusiness + subtype) is what
+    // nuxt-schema-org receives, so it replaces the mock's default here.
+    expect(types()).toEqual(['WebSite', 'WebPage', ['Organization', 'LocalBusiness', 'LodgingBusiness'], 'Event'])
+    const business = emitted[0]![2]!
+    expect(business.potentialAction).toMatchObject({ '@type': 'ReserveAction' })
+  })
+
+  it('emits SoftwareApplication beside the Organization for software', () => {
+    useOrganizationSchema({ name: 'Polaris', category: 'BusinessApplication' }, undefined, 'software')
+
+    expect(types()).toEqual(['WebSite', 'WebPage', 'Organization', 'SoftwareApplication'])
+  })
+
+  it('emits one Product per offer for products', () => {
+    useOrganizationSchema(facts, undefined, 'products')
+
+    expect(types()).toEqual(['WebSite', 'WebPage', 'Organization', 'Product'])
+  })
+
+  it('keeps a plain Organization for publisher and unset kinds', () => {
+    useOrganizationSchema(facts, undefined, 'publisher')
+    useOrganizationSchema(facts, undefined)
+
+    expect(types()).toEqual(['WebSite', 'WebPage', 'Organization', 'WebSite', 'WebPage', 'Organization'])
   })
 })

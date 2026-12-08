@@ -5,7 +5,8 @@
   "type": "module",
   "main": "./nuxt.config.ts",
   "bin": {
-    "foundry-blog": "bin/foundry-blog.mjs"
+    "foundry-blog": "bin/foundry-blog.mjs",
+    "foundry-launch-check": "bin/foundry-launch-check.mjs"
   },
   "exports": {
     ".": "./nuxt.config.ts",
@@ -40,6 +41,7 @@
     "modules/events/index.ts",
     "modules/events/runtime",
     "modules/events/server",
+    "modules/indexnow",
     "modules/rss/index.ts",
     "modules/rss/runtime",
     "modules/rss/server",

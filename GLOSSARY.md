@@ -23,3 +23,9 @@
 | Post | blog post, article | One markdown file in a site's `blog` collection (`content/blog/<slug>.md`) with `baseBlogSchema` frontmatter. Written by the `foundry-blog` bin (CLI + MCP), one pathspec commit per write. Its `source` field names the producer record (`polaris:article/<id>`). |
 | publishAt | publish time, go-live time | A Post's ISO 8601 UTC time (`Z`, written by the CLI). The Post is shown only once `publishAt <= now`; "now" is the request time, decided in JS (`isLive`), never at build and never in SQL. |
 | scheduled / live | draft, go-live | A Post's state: `draft` (`draft: true`, or `publishAt` missing/invalid — draft always wins), `scheduled` (not a draft, `publishAt` in the future — unlisted and 404), `live` (`publishAt <= now` — listed everywhere). Scheduling is visibility, not secrecy. |
+| Business facts | site facts, business block | The `business` block of `config/site.yml` — name, contact, address, geo, hours, offers, events, booking — described once and rendered into the schema graph, `BookingLink` and the launch check. |
+| Site kind | kind, archetype | `kind:` in `config/site.yml` (`local-lodging`, `local-service`, `software`, `publisher`, `products`); picks the schema type set emitted beside the core graph. |
+| Core graph | schema graph, @graph | The one JSON-LD `@graph` every Foundry page emits: WebSite, WebPage, BreadcrumbList, the identity node with `sameAs`, ImageObject, linked by `@id`. |
+| Referral class | referral.class, AI referral | Where a visit came from, on `page_request` rows: `ai-assistant`, `search`, `social` or `other`, with a short `source`. |
+| Booking click | booking_click, handoff | Site Event for a click on a wa.me, tel: or `data-booking` link, carrying the landing `source`; the "Booking handoffs" KPI. |
+| Launch check | foundry-launch-check | CLI that verifies the playbook's Foundry-owned launch checklist against a site URL and exits non-zero on any fail. |
