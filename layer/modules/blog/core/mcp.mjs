@@ -23,7 +23,7 @@ export async function startMcp(writer) {
   const server = new McpServer({ name: 'foundry-blog', version: '2.0.0' })
   const slug = z.string().refine(isSlug, 'slug must be lowercase letters, digits and single hyphens').describe('post slug')
   const at = z.string().describe('ISO 8601 date or datetime; no offset means UTC')
-  const baseVersion = z.number().int().nonnegative().optional().describe('the version you last read; a mismatch is refused as record-dirty')
+  const baseVersion = z.string().min(1).max(200).optional().describe('the opaque `version` string you last read; a mismatch is refused as record-dirty')
 
   server.registerTool('list_posts', {
     description: 'List posts with their state (draft | published | scheduled), newest first.',

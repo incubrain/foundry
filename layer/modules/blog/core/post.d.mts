@@ -17,7 +17,7 @@ export interface PostInput {
   publishAt?: string | null
   author?: string | null
   tags?: string[] | null
-  baseVersion?: number | null
+  baseVersion?: string | null
 }
 
 export interface ValidInput extends PostInput {

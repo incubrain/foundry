@@ -102,7 +102,7 @@ describe('validatePostInput', () => {
       { title: 'T' },
       { title: 'T', body: 'x', slug: '../etc' },
       { title: 'T', body: 'x', publishAt: 'soon' },
-      { title: 'T', body: 'x', baseVersion: 'one' },
+      { title: 'T', body: 'x', baseVersion: 1 },
       { title: 'T', body: 'x', draft: true },
       { title: 'T', body: 'x', surprise: true },
       { title: 'मराठी', body: 'x' },
@@ -118,8 +118,8 @@ describe('validatePostInput', () => {
 
 describe('validatePostInput (CMS fields)', () => {
   it('accepts author, tags, description and baseVersion', () => {
-    const r = validatePostInput({ title: 'T', body: 'x', author: 'A', tags: ['a'], description: 'd', baseVersion: 3 })
-    expect(r).toMatchObject({ ok: true, value: { baseVersion: 3, tags: ['a'] } })
+    const r = validatePostInput({ title: 'T', body: 'x', author: 'A', tags: ['a'], description: 'd', baseVersion: 'v1:abc' })
+    expect(r).toMatchObject({ ok: true, value: { baseVersion: 'v1:abc', tags: ['a'] } })
   })
 })
 

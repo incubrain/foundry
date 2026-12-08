@@ -62,8 +62,9 @@ async function run(argv) {
 
   let baseVersion
   if (values['base-version'] !== undefined) {
-    baseVersion = Number(values['base-version'])
-    if (!Number.isInteger(baseVersion) || baseVersion < 0) throw new BlogError('invalid', '--base-version must be a whole number')
+    // Opaque: the `version` string a writer returned (payload: "v1:<hex>").
+    baseVersion = values['base-version']
+    if (!baseVersion) throw new BlogError('invalid', '--base-version needs the version string a previous reply gave')
   }
   const writer = await loadWriter({ source: values.source, root: resolve(values.root ?? process.cwd()), env: process.env })
 

@@ -39,7 +39,7 @@ describe('foundry-blog upsert', () => {
       slug: 'hello-world',
       state: 'draft',
       live: false,
-      version: 1,
+      version: 'fx:1',
       scheduled: null,
       previewUrl: '/preview/posts/hello-world?token=fixture-preview',
     })
@@ -51,7 +51,7 @@ describe('foundry-blog upsert', () => {
   it('updates one draft when the slug repeats', () => {
     cli(['upsert'], POST)
     const second = cli(['upsert'], { ...POST, body: 'Changed.' })
-    expect(second.out).toMatchObject({ ok: true, version: 2, state: 'draft' })
+    expect(second.out).toMatchObject({ ok: true, version: 'fx:2', state: 'draft' })
     expect(JSON.parse(readFileSync(fixtureFile(), 'utf8')).posts).toHaveLength(1)
     expect(cli(['get', 'hello-world']).out).toMatchObject({ body: 'Changed.', title: 'Hello World', tags: ['a'] })
   })
@@ -59,10 +59,10 @@ describe('foundry-blog upsert', () => {
   it('refuses a stale baseVersion as record-dirty', () => {
     cli(['upsert'], POST)
     cli(['upsert'], POST)
-    const stale = cli(['upsert'], { ...POST, baseVersion: 1 })
+    const stale = cli(['upsert'], { ...POST, baseVersion: 'fx:1' })
     expect(stale.code).toBe(2)
-    expect(stale.out).toMatchObject({ ok: false, error: 'record-dirty', version: 2 })
-    expect(cli(['upsert'], { ...POST, baseVersion: 2 }).out).toMatchObject({ ok: true, version: 3 })
+    expect(stale.out).toMatchObject({ ok: false, error: 'record-dirty', version: 'fx:2' })
+    expect(cli(['upsert'], { ...POST, baseVersion: 'fx:2' }).out).toMatchObject({ ok: true, version: 'fx:3' })
   })
 
   it('refuses invalid input with exit 2 and the issues', () => {
@@ -104,7 +104,7 @@ describe('foundry-blog publish / schedule / unpublish', () => {
 
   it('refuses a stale --base-version and an unknown slug', () => {
     cli(['upsert'], POST)
-    expect(cli(['publish', 'hello-world', '--base-version', '9']).out).toMatchObject({ error: 'record-dirty' })
+    expect(cli(['publish', 'hello-world', '--base-version', 'fx:9']).out).toMatchObject({ error: 'record-dirty' })
     expect(cli(['publish', 'ghost']).out).toMatchObject({ ok: false, error: 'no-post' })
     expect(cli(['unpublish', 'ghost']).code).toBe(2)
   })

@@ -78,7 +78,7 @@ export function postInputSchema() {
     publishAt: z.string().nullish().describe('ISO 8601; saved on the draft, nothing goes live until publish/schedule'),
     author: z.string().nullish(),
     tags: z.array(z.string().trim().min(1)).nullish(),
-    baseVersion: z.number().int().nonnegative().nullish().describe('the version you last read; a mismatch is refused as record-dirty'),
+    baseVersion: z.string().min(1).max(200).nullish().describe('the opaque `version` string you last read; a mismatch is refused as record-dirty'),
   }).strict()
 }
 

@@ -48,10 +48,10 @@ describe('foundry-blog mcp', () => {
   it('upsert saves a draft with a previewUrl; the other tools see it', async () => {
     const up = await call('upsert_post', { title: 'Via MCP', body: 'Hello from an agent.' })
     expect(up.isError).toBe(false)
-    expect(up.data).toMatchObject({ ok: true, slug: 'via-mcp', state: 'draft', version: 1 })
+    expect(up.data).toMatchObject({ ok: true, slug: 'via-mcp', state: 'draft', version: 'fx:1' })
     expect(up.data.previewUrl).toContain('/preview/posts/via-mcp')
 
-    expect((await call('upsert_post', { title: 'Via MCP', body: 'Again.' })).data).toMatchObject({ version: 2 })
+    expect((await call('upsert_post', { title: 'Via MCP', body: 'Again.' })).data).toMatchObject({ version: 'fx:2' })
     expect((await call('list_posts')).data.posts).toMatchObject([{ slug: 'via-mcp', state: 'draft' }])
     expect((await call('get_post', { slug: 'via-mcp' })).data.body).toBe('Again.')
 
@@ -69,6 +69,6 @@ describe('foundry-blog mcp', () => {
     expect(bad).toMatchObject({ isError: true, data: { ok: false, error: 'invalid' } })
     await call('upsert_post', { title: 'T', body: 'x' })
     await call('upsert_post', { title: 'T', body: 'y' })
-    expect((await call('upsert_post', { title: 'T', body: 'z', baseVersion: 1 })).data).toMatchObject({ error: 'record-dirty' })
+    expect((await call('upsert_post', { title: 'T', body: 'z', baseVersion: 'fx:1' })).data).toMatchObject({ error: 'record-dirty' })
   })
 })

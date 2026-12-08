@@ -74,6 +74,9 @@ export function markdownToHtml(markdown) {
 const iso = date => date.toISOString()
 
 /** `createWriter(env)`: FOUNDRY_CONTENT_FIXTURE, else `<FOUNDRY_ROOT or cwd>/content.fixture.json`. */
+/** Versions are opaque strings to callers, as the CMS's are; the counter stays internal. */
+const versionOf = post => `fx:${post.version ?? 1}`
+
 export function createWriter(env = process.env) {
   const file = env.FOUNDRY_CONTENT_FIXTURE
     ? resolve(env.FOUNDRY_ROOT || process.cwd(), env.FOUNDRY_CONTENT_FIXTURE)
@@ -115,7 +118,7 @@ export function createWriter(env = process.env) {
       tenant: 'fixture',
       state,
       live: state === 'published',
-      version: post.version ?? 1,
+      version: versionOf(post),
       publishedAt: state === 'draft' ? null : iso(at),
       scheduled,
     }
@@ -173,8 +176,8 @@ export function createWriter(env = process.env) {
       const value = checked.value
       const data = load()
       let post = data.posts.find(p => p.slug === value.slug)
-      if (post && value.baseVersion != null && value.baseVersion !== (post.version ?? 1)) {
-        throw new BlogError('record-dirty', `"${value.slug}" is at version ${post.version ?? 1}, not ${value.baseVersion}`, { version: post.version ?? 1 })
+      if (post && value.baseVersion != null && value.baseVersion !== versionOf(post)) {
+        throw new BlogError('record-dirty', `"${value.slug}" is at version ${versionOf(post)}, not ${value.baseVersion}`, { version: versionOf(post) })
       }
       if (!post) {
         post = { slug: value.slug, draft: true, publishAt: value.publishAt ?? iso(new Date()) }
@@ -194,8 +197,8 @@ export function createWriter(env = process.env) {
     async publish(slug, { at, baseVersion } = {}) {
       const data = load()
       const post = find(data, slug)
-      if (baseVersion != null && baseVersion !== (post.version ?? 1)) {
-        throw new BlogError('record-dirty', `"${slug}" is at version ${post.version ?? 1}, not ${baseVersion}`, { version: post.version ?? 1 })
+      if (baseVersion != null && baseVersion !== versionOf(post)) {
+        throw new BlogError('record-dirty', `"${slug}" is at version ${versionOf(post)}, not ${baseVersion}`, { version: versionOf(post) })
       }
       const when = atOrNow(at)
       const now = new Date()
