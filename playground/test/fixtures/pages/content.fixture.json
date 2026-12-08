@@ -6,7 +6,13 @@
       "description": "Home from the source",
       "hero": true,
       "blocks": [
-        { "blockType": "siteComponent", "component": "FixtureSection", "props": { "title": "on home" } }
+        {
+          "blockType": "siteComponent",
+          "component": "FixtureSection",
+          "props": {
+            "title": "on home"
+          }
+        }
       ]
     },
     {
@@ -19,8 +25,31 @@
           "blockType": "fixtureSection",
           "title": "typed",
           "className": "fx-class",
-          "content": [{ "blockType": "prose", "body_html": "<p>NESTED-CONTENT-MARKER</p>" }],
-          "bottom": [{ "blockType": "prose", "body_html": "<p>BOTTOM-SLOT-MARKER</p>" }]
+          "content": [
+            {
+              "blockType": "prose",
+              "body_html": "<p>NESTED-CONTENT-MARKER</p>"
+            }
+          ],
+          "bottom": [
+            {
+              "blockType": "prose",
+              "body_html": "<p>BOTTOM-SLOT-MARKER</p>"
+            }
+          ]
+        }
+      ],
+      "updatedAt": "2026-02-01T00:00:00.000Z"
+    },
+    {
+      "slug": "overlap",
+      "title": "Overlap From Source",
+      "description": "Source copy wins",
+      "updatedAt": "2026-03-04T00:00:00.000Z",
+      "blocks": [
+        {
+          "blockType": "prose",
+          "body_html": "<p>OVERLAP-SOURCE-MARKER</p>"
         }
       ]
     },
@@ -28,7 +57,12 @@
       "slug": "draft-page",
       "title": "Draft Page",
       "draft": true,
-      "blocks": [{ "blockType": "prose", "body_html": "<p>SECRET-DRAFT-PAGE-MARKER</p>" }]
+      "blocks": [
+        {
+          "blockType": "prose",
+          "body_html": "<p>SECRET-DRAFT-PAGE-MARKER</p>"
+        }
+      ]
     }
   ]
 }

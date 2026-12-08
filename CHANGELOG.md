@@ -1,5 +1,35 @@
 # Changelog
 
+## Unreleased
+
+### ⚠ BREAKING CHANGES
+
+* **blog:** posts come from a content source, not Markdown. The blog module no longer reads a Nuxt Content `blog` collection, and `foundry-blog` no longer writes Markdown files or commits. `foundry.content.source` picks the source: `payload` (the default), `fixture` (a JSON file, no CMS), or a folder of your own (`server.ts` plus an optional `writer.mjs`). (product-validator-0bj.3)
+* **blog:** the `foundry-blog` git flags are gone (`--dir`, `--branch`, `--push`, `--no-commit`, `--author`). Its commands are `list | get | status | upsert | publish | schedule | unpublish | mcp`. `upsert` always saves a draft and returns a `previewUrl`; `publish` and `schedule` need a publisher key on Payload. (product-validator-0bj.1, product-validator-0bj.2)
+* **blog:** the upsert input drops `draft`, `canonical`, `image` and `source`. It gains `baseVersion`: a send whose post was edited in the CMS since that version is refused as `record-dirty`.
+
+### Features
+
+* **content-source:** a swappable content source with Payload built in: cached published reads, a signed secret preview page at `<foundry.content.preview>/posts/<slug>` (default `/preview`; noindex, no-store), live preview from the CMS admin, and the publish hook at `POST /api/cms/revalidate`. (product-validator-2su.17, product-validator-2su.18)
+* **blog:** the preview page's head matches the live post's, robots aside: canonical, og:url, absolute og:image, og:site_name. A post with no cover gets the generated share card. `BlogPostView` renders a post from a prop. (product-validator-0bj.7)
+* **content:** `foundry.content.pages: true` serves pages from the source and falls back to the Markdown page, so a site can move page by page. CMS blocks render through the same component resolution as Markdown. The off-by-default setting changes nothing for sites that leave it off. (product-validator-0bj.4)
+* **content:** with `foundry.content.pages` on, search, navigation, the link lookup, raw `.md` URLs, llms.txt, the sitemap and the page MCP tools include source pages. (product-validator-0bj.5)
+
+### Upgrading
+
+Every site that enables the blog (`foundry.blog.enabled`) has to move its posts first. A site without the blog changes nothing.
+
+* **New site:** set `foundry: { blog: { enabled: true } }`. Ask a super-admin for a CMS tenant and keys, then set `NUXT_PAYLOAD_URL`, `NUXT_PAYLOAD_TENANT`, `NUXT_PAYLOAD_API_KEY` (the tenant reader key) and `NUXT_REVALIDATE_SECRET` (the tenant secret). On the tenant, set previewUrl to `<site>/preview` and revalidateUrl to `<site>/api/cms/revalidate`. To write from an agent, set `FOUNDRY_CMS_KEY` (agent key for drafts, publisher key to publish).
+* **drewmacgibbon.com** (0.11.0, blog on Payload through its own layer):
+  1. Delete `layers/payload/modules/foundry-blog-source.ts`, `server/blog/posts.ts`, `server/cms-llms.ts`, `app/pages/preview/posts/[slug].vue`, and the `server/api/cms/{preview,live,revalidate}` handlers. Foundry now serves all of them; the env names are unchanged.
+  2. Keep the thoughts reader, `server/utils/cms*.ts` if thoughts still use them, and the `image.domains` / `optimizeDeps` lines.
+  3. Leave `foundry.content.preview` at `/preview`, which matches the tenant previewUrl.
+  4. Delete the `content/blog` Markdown files and the `blog` collection.
+* **Atharva** (journal = blog with 7 Markdown posts): stay on 0.11.x. First import the posts into a Payload tenant. `site-diary-floating-stair-1401.md` uses `::journal-excerpt` and `::journal-pair`, which the converter refuses; rewrite those two blocks first. Then upgrade and set the env above.
+* **astronera-website, udmal** (0.9.0, own `layers/payload`, blog off): nothing breaks on upgrade. If either turns the Foundry blog on, its own `/api/cms/revalidate` and preview routes collide with Foundry's. Remove its copies and move to the content source.
+* **Tests and local work without a CMS:** set `foundry: { content: { source: 'fixture' } }` and add a `content.fixture.json` (see `layer/modules/content-source/README.md`).
+* **Pages:** nothing to do yet. The Markdown pages collection stays. Turn on `foundry.content.pages` only once a site's sections have CMS forms (product-validator-0bj.12).
+
 ## [0.11.0](https://github.com/incubrain/foundry/compare/v0.10.0...v0.11.0) (2026-11-06)
 
 ### Features

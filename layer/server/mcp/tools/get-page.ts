@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { queryCollection } from '@nuxt/content/server'
 import type { Collections } from '@nuxt/content'
+import { findSourcePage, sourcePagesOn } from '../../../modules/content-source/server/utils/pages'
 import { computeContentHash } from '../../utils/content-hash'
 import { inferSiteURL } from '../../../shared/utils/meta'
 
@@ -33,7 +34,9 @@ WORKFLOW: This tool returns the complete page content including title, descripti
     const siteUrl = import.meta.dev ? 'http://localhost:3000' : inferSiteURL()
 
     try {
-      const page = await queryCollection(
+      // `foundry.content.pages`: a source page wins over the Markdown page at its path.
+      const sourcePage = sourcePagesOn(event) ? await findSourcePage(event, path).catch(() => null) : null
+      const page = sourcePage ?? await queryCollection(
         event,
         'pages' as keyof Collections,
       )

@@ -43,14 +43,15 @@ const props = withDefaults(defineProps<Props>(), {
 // description and icon — i.e. the conversion copy itself. Fetching it after
 // hydration (`server: false`) meant crawlers, which execute zero JS, only ever
 // saw the generic "Learn More" fallback. Awaited so SSR emits the real copy.
+const sourcePagesOn = (useRuntimeConfig().public.foundryContent as { pages?: boolean } | undefined)?.pages === true
+// `foundry.content.pages`: the server answers source-first, Markdown as the fallback.
+const findOffer = async (path: string): Promise<Record<string, unknown> | null> =>
+  sourcePagesOn
+    ? await $fetch<Record<string, unknown> | null>('/api/_foundry/content/page', { query: { collection: 'pages', path } })
+    : (await queryCollection('pages').path(path).first()) as unknown as Record<string, unknown> | null
 const { data: offer } = await useAsyncData(
   `offer-${props.offerSlug}`,
-  () =>
-    props.offerSlug
-      ? queryCollection('pages')
-          .path(`${routing.offers}/${props.offerSlug}`)
-          .first()
-      : Promise.resolve(null),
+  () => props.offerSlug ? findOffer(`${routing.offers}/${props.offerSlug}`) : Promise.resolve(null),
 )
 
 // Compute final values

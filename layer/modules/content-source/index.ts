@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { isAbsolute, join, resolve } from 'pathe'
-import { addServerHandler, addTypeTemplate, createResolver, defineNuxtModule, extendPages } from '@nuxt/kit'
+import { addServerHandler, addServerPlugin, addTypeTemplate, createResolver, defineNuxtModule, extendPages } from '@nuxt/kit'
 import { defu } from 'defu'
 import { BLOCK_COMPONENTS } from './runtime/block-components'
 import type { ContentSourceModuleOptions, ContentSourceRuntimeConfig } from './runtime/types'
@@ -110,6 +110,19 @@ export default defineNuxtModule<ContentSourceModuleOptions>({
     }
 
     if (content.pages) {
+      // llms.txt, llms-full.txt and the sitemap list the source's pages (./server/plugins/discovery.ts).
+      // Pages change between deploys, so the two llms files are rendered per request, not baked.
+      addServerPlugin(resolver.resolve('./server/plugins/discovery.ts'))
+      const LLMS = /^\/llms(-full)?\.txt$/
+      nuxt.hook('nitro:config', (config) => {
+        config.prerender ||= {}
+        config.prerender.ignore = [...(config.prerender.ignore ?? []), LLMS]
+        config.prerender.routes = (config.prerender.routes ?? []).filter(route => !LLMS.test(route ?? ''))
+      })
+      nuxt.hook('prerender:routes', ({ routes }) => {
+        routes.delete('/llms.txt')
+        routes.delete('/llms-full.txt')
+      })
       // ContentRenderer finds a component by what the Markdown it has seen uses. A page that
       // only a source holds names components no Markdown mentions, so register the blocks'
       // components, and the site's own `components/content/*`, globally.
