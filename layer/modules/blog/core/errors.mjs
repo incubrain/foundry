@@ -1,9 +1,8 @@
-// The refusal every foundry-blog writer throws (the git store, a source's writer.mjs).
+// The refusal every foundry-blog writer throws (a source's writer.mjs, the CLI, the MCP).
 // The CLI and MCP print it as `{ ok: false, error: code, message, ...extra }`.
 
 /**
- * `code` is one of invalid | no-post | record-dirty | unauthorized | unreachable,
- * plus the git store's not-a-repo | wrong-branch | commit-failed | push-failed.
+ * `code` is one of invalid | no-post | record-dirty | unauthorized | unreachable.
  */
 export class BlogError extends Error {
   constructor(code, message, extra = {}) {

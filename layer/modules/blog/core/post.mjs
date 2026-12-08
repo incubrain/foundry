@@ -1,21 +1,6 @@
 // Blog post core — pure, no I/O. Shared by the Nuxt module (TS) and the
 // `foundry-blog` bin (plain node, no type stripping), so keep it plain ESM.
-import { Document, parse as parseYaml } from 'yaml'
 import { z } from 'zod'
-
-/** Frontmatter keys in the order `renderPost` writes them. Unknown keys follow. */
-export const KEY_ORDER = [
-  'title',
-  'description',
-  'publishAt',
-  'draft',
-  'updatedAt',
-  'canonical',
-  'author',
-  'tags',
-  'image',
-  'source',
-]
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const ISO_RE = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/i
@@ -83,70 +68,24 @@ export function readMinutes(text, wordsPerMinute = 230) {
   return Math.max(1, Math.ceil(words / wordsPerMinute))
 }
 
-function trimBody(body) {
-  return String(body ?? '').replace(/\r\n?/g, '\n').replace(/^\n+/, '').replace(/\s+$/, '')
-}
-
-function isEmpty(value) {
-  return value === undefined || value === null || value === ''
-    || (Array.isArray(value) && value.length === 0)
-}
-
-/** Known keys in `KEY_ORDER`, then any unknown ones; empty optionals dropped; `draft` always written. */
-function orderFrontmatter(fm) {
-  const src = { ...fm, draft: fm?.draft === true }
-  const out = {}
-  for (const key of KEY_ORDER) {
-    if (key === 'draft' || key === 'title' || key === 'publishAt' || !isEmpty(src[key])) out[key] = src[key]
-  }
-  for (const key of Object.keys(src)) {
-    if (!(key in out) && !isEmpty(src[key])) out[key] = src[key]
-  }
-  return out
-}
-
-/** Frontmatter + body to file text. Stable: render(parse(render(x))) === render(x). */
-export function renderPost({ frontmatter, body }) {
-  const doc = new Document(orderFrontmatter(frontmatter))
-  for (const key of ['publishAt', 'updatedAt']) {
-    const node = doc.get(key, true)
-    if (node && typeof node.value === 'string') node.type = 'QUOTE_DOUBLE'
-  }
-  const text = trimBody(body)
-  return `---\n${doc.toString({ lineWidth: 0 })}---\n${text ? `\n${text}\n` : ''}`
-}
-
-/** File text to `{ frontmatter, body }`. Throws on malformed YAML. */
-export function parsePost(text) {
-  const src = String(text ?? '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
-  const m = /^---[ \t]*\n(?:([\s\S]*?)\n)?---[ \t]*(?:\n|$)/.exec(src)
-  if (!m) return { frontmatter: {}, body: trimBody(src) }
-  const parsed = parseYaml(m[1] ?? '')
-  const frontmatter = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
-  return { frontmatter, body: trimBody(src.slice(m[0].length)) }
-}
-
 /** Zod schema for the `upsert` input (also the MCP tool's input shape). Built lazily so the Nuxt bundle can tree-shake it. */
 export function postInputSchema() {
   return z.object({
-    slug: z.string().optional(),
+    slug: z.string().optional().describe('URL slug; derived from the title when absent'),
     title: z.string().trim().min(1, 'title is required'),
+    body: z.string().describe('the post body, in Markdown'),
     description: z.string().nullish(),
-    body: z.string(),
-    publishAt: z.string().nullish(),
-    draft: z.boolean().nullish(),
-    canonical: z.url().nullish(),
+    publishAt: z.string().nullish().describe('ISO 8601; saved on the draft, nothing goes live until publish/schedule'),
     author: z.string().nullish(),
     tags: z.array(z.string().trim().min(1)).nullish(),
-    image: z.object({ src: z.string().min(1), alt: z.string() }).nullish(),
-    source: z.string().nullish(),
+    baseVersion: z.number().int().nonnegative().nullish().describe('the version you last read; a mismatch is refused as record-dirty'),
   }).strict()
 }
 
 /**
  * Validate and normalise an `upsert` input. `slug` is derived from the title
  * when absent; `publishAt` becomes a UTC `toISOString()` (left undefined when
- * absent — the caller decides the default). `null` on an optional field means
+ * absent). `null` on an optional field means
  * "clear it".
  */
 export function validatePostInput(input) {

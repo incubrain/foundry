@@ -1,23 +1,26 @@
 #!/usr/bin/env node
-// foundry-blog — git-based writer for a Foundry site's blog. Plain ESM (no
-// TypeScript: it runs from node_modules, where Node will not strip types).
+// foundry-blog — writes a Foundry site's blog through its content source's writer.mjs.
+// Plain ESM (no TypeScript: it runs from node_modules, where Node will not strip types).
 //
-//   foundry-blog list | get <slug> | upsert (JSON on stdin) | schedule <slug> --at <iso> | unpublish <slug> | mcp
-//   flags: --root <repo> --dir <content dir> --branch <name> --no-commit --push --author "Name <email>"
+//   foundry-blog list | get <slug> | upsert (JSON on stdin) | publish <slug> [--at <iso>]
+//                | schedule <slug> --at <iso> | unpublish <slug> [--at <iso>] | mcp
+//   flags: --source <payload|fixture|folder> (else FOUNDRY_CONTENT_SOURCE, else payload)
+//          --root <site root> (default cwd)  --at <iso>  --base-version <n>
 //
-// stdout is ONE JSON object. Refusals are `{ok:false,error,message}` with exit 2.
+// stdout is ONE JSON object. Refusals are `{ok:false,error,message,...}` with exit 2.
 import { parseArgs } from 'node:util'
-import { BlogError, createStore } from '../modules/blog/core/store.mjs'
+import { resolve } from 'node:path'
+import { BlogError } from '../modules/blog/core/errors.mjs'
+import { loadWriter } from '../modules/content-source/writer.mjs'
+import { isSlug, validatePostInput } from '../modules/blog/core/post.mjs'
 
 const OPTIONS = {
+  'source': { type: 'string' },
   'root': { type: 'string' },
-  'dir': { type: 'string' },
-  'branch': { type: 'string' },
-  'author': { type: 'string' },
   'at': { type: 'string' },
-  'push': { type: 'boolean' },
-  'no-commit': { type: 'boolean' },
+  'base-version': { type: 'string' },
 }
+const USAGE = 'usage: foundry-blog list | get <slug> | upsert | publish <slug> | schedule <slug> --at <iso> | unpublish <slug> | mcp'
 
 async function readStdin() {
   if (process.stdin.isTTY) throw new BlogError('invalid', 'upsert reads a JSON object from stdin')
@@ -33,7 +36,16 @@ async function readStdin() {
 
 function need(positionals, what) {
   if (!positionals[1]) throw new BlogError('invalid', `${positionals[0]} needs a ${what}`)
+  // The slug goes into a CMS query or a file key: only the shape a post can have.
+  if (what === 'slug' && !isSlug(positionals[1])) throw new BlogError('invalid', 'slug must be lowercase letters, digits and single hyphens')
   return positionals[1]
+}
+
+/** Validate an upsert input; refuses with the issues. Returns the normalised input. */
+function checkUpsert(input) {
+  const checked = validatePostInput(input)
+  if (!checked.ok) throw new BlogError('invalid', checked.message, { issues: checked.issues })
+  return checked.value
 }
 
 async function run(argv) {
@@ -45,27 +57,32 @@ async function run(argv) {
     throw new BlogError('invalid', error.message)
   }
   const { values, positionals } = parsed
-  const store = createStore({
-    root: values.root,
-    dir: values.dir,
-    branch: values.branch,
-    author: values.author,
-    push: values.push === true,
-    commit: values['no-commit'] !== true,
-  })
+  const command = positionals[0]
+  if (!['list', 'get', 'upsert', 'publish', 'schedule', 'unpublish', 'mcp'].includes(command)) throw new BlogError('invalid', USAGE)
 
-  switch (positionals[0]) {
-    case 'list': return store.list()
-    case 'get': return store.get(need(positionals, 'slug'))
-    case 'upsert': return store.upsert(await readStdin())
-    case 'schedule': return store.schedule(need(positionals, 'slug'), values.at)
-    case 'unpublish': return store.unpublish(need(positionals, 'slug'))
+  let baseVersion
+  if (values['base-version'] !== undefined) {
+    baseVersion = Number(values['base-version'])
+    if (!Number.isInteger(baseVersion) || baseVersion < 0) throw new BlogError('invalid', '--base-version must be a whole number')
+  }
+  const writer = await loadWriter({ source: values.source, root: resolve(values.root ?? process.cwd()), env: process.env })
+
+  switch (command) {
+    case 'list': return { ok: true, posts: await writer.list() }
+    case 'get': return writer.get(need(positionals, 'slug'))
+    case 'upsert': return writer.upsert(checkUpsert(await readStdin()))
+    case 'publish': return writer.publish(need(positionals, 'slug'), { at: values.at, baseVersion })
+    case 'schedule': {
+      const slug = need(positionals, 'slug')
+      if (!values.at) throw new BlogError('invalid', 'schedule needs --at <iso>')
+      return writer.publish(slug, { at: values.at, baseVersion })
+    }
+    case 'unpublish': return writer.unpublish(need(positionals, 'slug'), { at: values.at })
     case 'mcp': {
       const { startMcp } = await import('../modules/blog/core/mcp.mjs')
-      await startMcp(store)
+      await startMcp(writer)
       return null
     }
-    default: throw new BlogError('invalid', 'usage: foundry-blog list | get <slug> | upsert | schedule <slug> --at <iso> | unpublish <slug> | mcp')
   }
 }
 
