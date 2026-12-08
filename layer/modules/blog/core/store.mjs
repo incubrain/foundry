@@ -5,14 +5,9 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { isSlug, parsePost, parsePublishAt, postState, renderPost, validatePostInput } from './post.mjs'
 
-/** A refusal: `code` is one of invalid | no-post | not-a-repo | record-dirty | wrong-branch | commit-failed | push-failed. */
-export class BlogError extends Error {
-  constructor(code, message, extra = {}) {
-    super(message)
-    this.code = code
-    this.extra = extra
-  }
-}
+import { BlogError } from './errors.mjs'
+
+export { BlogError }
 
 function git(root, args) {
   try {
