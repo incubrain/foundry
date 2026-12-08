@@ -10,6 +10,9 @@ describe('writer helpers', () => {
   it('list refuses with invalid when the writer cannot list', () => {
     expect(() => listPosts(statusOnly)).toThrow(expect.objectContaining({ code: 'invalid', message: expect.stringContaining('payload source cannot list') }))
   })
+  it('list unwraps the CMS envelope', async () => {
+    await expect(listPosts({ ...statusOnly, list: async () => ({ ok: true, tenant: 't', posts: [{ slug: 'a' }] }) })).resolves.toEqual([{ slug: 'a' }])
+  })
   it('get falls back to status', async () => {
     await expect(getPost(statusOnly, 'a-post')).resolves.toMatchObject({ slug: 'a-post', state: 'draft' })
   })

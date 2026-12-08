@@ -43,7 +43,8 @@ export async function loadWriter({ source, root = process.cwd(), env = process.e
 /** A writer's list; a source whose CMS has no list call refuses plainly. */
 export function listPosts(writer) {
   if (typeof writer.list !== 'function') throw new BlogError('invalid', `the ${writer.name ?? 'selected'} source cannot list posts; use get <slug>`)
-  return writer.list()
+  // A writer answers an array (fixture) or the CMS envelope `{ ok, tenant, posts }` (payload).
+  return Promise.resolve(writer.list()).then(list => (Array.isArray(list) ? list : list?.posts ?? []))
 }
 
 /** One post: the writer's get, else its status (state, version, preview link). */
