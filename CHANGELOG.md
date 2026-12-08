@@ -21,18 +21,22 @@
 * **content-source:** a published read serves its last good copy while the CMS is down; a server with no cached copy answers 502.
 * **content-source:** CMS content is sanitised. A page block may only render the contract's components and the site's own `components/content/*`, with no event, `v-*`, `style` or non-http(s)/relative URL props. Rich text drops script, frame and form elements, `on*`, `style` and `srcdoc` attributes, and unsafe `href`/`src`. A source error no longer fails llms-full.txt or the sitemap, and the preview page sends `x-robots-tag: noindex, nofollow` itself.
 
+* **blog:** when the source fails, the list and post pages show an error page with the source's 5xx status. The list no longer renders as empty, and a post no longer answers 404, so an outage never looks like deleted content.
+
 ### Upgrading
 
 Every site that enables the blog (`foundry.blog.enabled`) has to move its posts first. A site without the blog changes nothing.
 
 * **New site:** set `foundry: { blog: { enabled: true } }`. Ask a super-admin for a CMS tenant and keys, then set `NUXT_PAYLOAD_URL`, `NUXT_PAYLOAD_TENANT`, `NUXT_PAYLOAD_API_KEY` (the tenant reader key) and `NUXT_REVALIDATE_SECRET` (the tenant secret). On the tenant, set previewUrl to `<site>/preview` and revalidateUrl to `<site>/api/cms/revalidate`. To write from an agent, set `FOUNDRY_CMS_KEY` (agent key for drafts, publisher key to publish).
 * **drewmacgibbon.com** (0.11.0, blog on Payload through its own layer):
-  1. Delete `layers/payload/modules/foundry-blog-source.ts`, `server/blog/posts.ts`, `server/cms-llms.ts`, `app/pages/preview/posts/[slug].vue`, and the `server/api/cms/{preview,live,revalidate}` handlers. Foundry now serves all of them; the env names are unchanged.
-  2. Keep the thoughts reader, `server/utils/cms*.ts` if thoughts still use them, and the `image.domains` / `optimizeDeps` lines.
-  3. Leave `foundry.content.preview` at `/preview`, which matches the tenant previewUrl.
-  4. Delete the `content/blog` Markdown files and the `blog` collection.
+  1. In `layers/payload/`, delete `modules/foundry-blog-source.ts`, `server/blog/posts.ts`, `server/cms-llms.ts`, `app/pages/preview/posts/[slug].vue` and `server/api/cms/{preview,live,revalidate}.*`. Foundry now serves all of them; the env names are unchanged.
+  2. Keep the thoughts reader and the `server/utils/cms*.ts` it uses, plus the `image.domains` and `optimizeDeps` lines in `layers/payload/nuxt.config.ts`. Fix that file's header comment, which names the deleted override.
+  3. In `layers/payload/nuxt.config.ts`, remove the hard-coded fallback CMS URL so `runtimeConfig.payload.url` comes only from `NUXT_PAYLOAD_URL`. With the fallback in place, a missing variable reads posts from a stale host instead of failing with an error that names the variable.
+  4. In `content.config.ts`, remove the `blog` collection and its `baseBlogSchema` import, then delete `content/blog/*.md`.
+  5. Leave `foundry.content.preview` at `/preview`, which matches the tenant previewUrl.
+  Checked 8 Dec 2026: with these steps the site builds on this release with no other change; `/` and `/thoughts` answer 200.
 * **Atharva** (journal = blog with 7 Markdown posts): stay on 0.11.x. First import the posts into a Payload tenant. `site-diary-floating-stair-1401.md` uses `::journal-excerpt` and `::journal-pair`, which the converter refuses; rewrite those two blocks first. Then upgrade and set the env above.
-* **astronera-website, udmal** (0.9.0, own `layers/payload`, blog off): nothing breaks on upgrade. If either turns the Foundry blog on, its own `/api/cms/revalidate` and preview routes collide with Foundry's. Remove its copies and move to the content source.
+* **astronera-website, udmal** (0.9.0, own `layers/payload`, blog off): nothing breaks on upgrade (udmal `feat/site` built and served `/`, `/sitemap.xml`, `/llms.txt` on this release, 8 Dec 2026). If either turns the Foundry blog on, its own `/api/cms/revalidate` and preview routes collide with Foundry's. Remove its copies and move to the content source.
 * **Tests and local work without a CMS:** set `foundry: { content: { source: 'fixture' } }` and add a `content.fixture.json` (see `layer/modules/content-source/README.md`).
 * **Pages:** nothing to do yet. The Markdown pages collection stays. Turn on `foundry.content.pages` only once a site's sections have CMS forms (product-validator-0bj.12).
 
