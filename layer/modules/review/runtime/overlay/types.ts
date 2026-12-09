@@ -1,0 +1,40 @@
+/** What the gate hands the overlay. `nuxtApp` is only used for `page:finish` (SPA route changes). */
+export interface ReviewCtx {
+  token: string
+  origin: string
+  /** Nuxt dev root, so a traced file reads as a repo-relative path. Absent in a forced build. */
+  root?: string
+  nuxtApp: { hook: (name: string, fn: () => void) => unknown }
+}
+
+/** Polaris `CommentAnchor`'s existing keys only — the store drops anything else. */
+export interface Anchor {
+  source?: string
+  testid?: string
+  label?: string
+  section?: string
+  offset?: number
+  mark?: string
+  x?: number
+  y?: number
+  exact?: string
+  prefix?: string
+  suffix?: string
+  frame?: string
+}
+
+export interface Row {
+  id: string
+  parent: string | null
+  ref: string
+  text: string
+  status: 'open' | 'answered' | 'resolved' | 'removed'
+  anchor: Anchor | null
+  done_in?: string
+  at: string
+}
+
+export interface Thread { root: Row, replies: Row[] }
+
+/** queued → fixed (an agent says so, waiting on you) → verified; `moved` = the element can't be found any more. */
+export type PinState = 'queued' | 'fixed' | 'verified' | 'moved'

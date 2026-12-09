@@ -15,6 +15,7 @@ export default defineNuxtConfig({
     resolve('./modules/css'),
     resolve('./modules/ai-robots'),
     resolve('./modules/events'),
+    resolve('./modules/review'),
     resolve('./modules/rss'),
     // Opt-in IndexNow ping on deploy — inert until `indexNow.key` /
     // NUXT_INDEX_NOW_KEY is set (product-validator-j9u.3).

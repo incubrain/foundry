@@ -12,6 +12,12 @@ describe('pageContext: polaris_review binding', () => {
     expect(pageContext().review).toBe('rev_abc123')
   })
 
+  it('never stamps a site-review session secret (rv_…) on a row', () => {
+    visit('/pricing?polaris_review=rv_secret123')
+
+    expect(pageContext().review).toBeUndefined()
+  })
+
   it('never squats the review tag into utm', () => {
     visit('/pricing?polaris_review=rev_abc123&utm_source=x')
 

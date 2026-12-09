@@ -7,6 +7,8 @@ const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_c
 const REVIEW_KEY = 'polaris_review'
 const MAX_REVIEW = 128
 const MAX_ERROR = 200
+/** `rv_…` is a Polaris site-review session secret (modules/review) — never an analytics tag, never stamped on a row. */
+const SESSION_SECRET_PREFIX = 'rv_'
 
 export const truncate = (value: unknown, max: number): string | undefined =>
   value === undefined || value === null ? undefined : String(value).slice(0, max)
@@ -37,7 +39,7 @@ export function pageContext(): Pick<SignalInput, 'page' | 'referrer' | 'utm' | '
     page: truncate(window.location.pathname, SIGNAL_TEXT_MAX),
     referrer: truncate(document.referrer || undefined, SIGNAL_TEXT_MAX),
     utm: Object.keys(utm).length ? utm : undefined,
-    review: review ? review.slice(0, MAX_REVIEW) : undefined,
+    review: review && !review.startsWith(SESSION_SECRET_PREFIX) ? review.slice(0, MAX_REVIEW) : undefined,
   }
 }
 

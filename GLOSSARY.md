@@ -29,3 +29,5 @@
 | Referral class | referral.class, AI referral | Where a visit came from, on `page_request` rows: `ai-assistant`, `search`, `social` or `other`, with a short `source`. |
 | Booking click | booking_click, handoff | Site Event for a click on a wa.me, tel: or `data-booking` link, carrying the landing `source`; the "Booking handoffs" KPI. |
 | Launch check | foundry-launch-check | CLI that verifies the playbook's Foundry-owned launch checklist against a site URL and exits non-zero on any fail. |
+| Site review | review mode, polaris review | Dev-only mode where the operator opens a site with a Polaris `rv_…` token, clicks elements to comment, and presses **End review** to send every thread to one Polaris agent run. Foundry's side is `layer/modules/review`; it captures no visitor signal and is absent from builds. |
+| Pin | review pin | The numbered marker a site-review thread leaves on its element. States: `queued` → `fixed` (an agent says done) → `verified` (operator pressed "Looks right"), or `moved` when its anchor no longer matches the page. |
