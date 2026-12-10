@@ -26,11 +26,11 @@ const save = () => !props.busy && text.value.trim() && emit('save', text.value, 
       v-model="text"
       v-model:voice="voice"
       :api="api"
-      placeholder="What's wrong here? Type, or talk."
+      placeholder="What's wrong here? Type, or tap Space to talk."
       @submit="save"
     />
     <div class="row">
-      <span class="soft">Enter saves · Esc cancels</span>
+      <span class="soft">Space talks · Enter saves</span>
       <span class="grow" />
       <button
         class="ghost"

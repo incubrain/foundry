@@ -69,3 +69,4 @@ button.where { display: flex; align-items: center; gap: 8px; padding: 0; border:
 .ended { position: fixed; inset: 0; z-index: 2147483647; display: grid; place-items: center; background: rgba(19, 19, 17, 0.72); backdrop-filter: blur(2px); }
 .ended .card { position: static; }
 .ended .card b { font-size: 16px; } .ended .card p { margin: 0; }
+.note-box .live { margin: 6px 44px 0 2px; color: var(--ink-faint); font-size: 13px; line-height: 19px; font-style: italic; }

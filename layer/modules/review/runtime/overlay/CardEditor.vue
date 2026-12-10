@@ -17,7 +17,7 @@ const save = () => text.value.trim() && emit('save', text.value, voice.value)
     v-model="text"
     v-model:voice="voice"
     :api="api"
-    :placeholder="edit ? 'Reword it' : 'More context — type, or talk'"
+    :placeholder="edit ? 'Reword it' : 'More context — type, or tap Space to talk'"
     @submit="save"
   />
   <div class="row">
