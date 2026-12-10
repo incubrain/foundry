@@ -3,10 +3,15 @@ import { endOutcome, parseState, type EndOutcome, type SiteState } from './sitti
 import type { Anchor, ReviewCtx, Row, Thread } from './types'
 
 export interface ReviewApi {
-  threads: (route: string) => Promise<Thread[]>
+  /** Every thread on the site (the slideover lists them all; pins filter to this route). */
+  threads: () => Promise<Thread[]>
   add: (c: { route: string, text: string, voice: boolean, anchor: Anchor }) => Promise<Row | null>
   transcribe: (audio: Blob) => Promise<{ text: string, took_ms: number | null } | null>
   verify: (id: string, verdict: 'ok' | 'reopen', text?: string) => Promise<boolean>
+  /** Before End review: reword a comment, drop it, or add more context as a reply. */
+  edit: (id: string, text: string) => Promise<boolean>
+  remove: (id: string) => Promise<boolean>
+  reply: (id: string, text: string, voice: boolean) => Promise<boolean>
   /** "End review": the only send. Takes no parameters — Polaris decides what runs from the token's site. */
   end: () => Promise<EndOutcome>
   state: () => Promise<SiteState | null>
@@ -27,10 +32,13 @@ export function makeApi({ token, origin }: ReviewCtx): ReviewApi {
   const json = (body: unknown) => ({ headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
   const post = (path: string, body: unknown) => call(path, { method: 'POST', ...json(body) })
   return {
-    threads: async route => (await call(`comments?route=${encodeURIComponent(route)}`))?.threads ?? [],
+    threads: async () => (await call('comments'))?.threads ?? [],
     add: async c => (await post('comments', c))?.row ?? null,
     transcribe: async audio => await call('transcribe', { method: 'POST', headers: { 'content-type': audio.type || 'audio/webm' }, body: audio }),
     verify: async (id, verdict, text) => !!(await post(`comments/${id}/verify`, { verdict, text })),
+    edit: async (id, text) => !!(await post(`comments/${id}/edit`, { text })),
+    remove: async id => !!(await post(`comments/${id}/remove`, {})),
+    reply: async (id, text, voice) => !!(await post(`comments/${id}/reply`, { text, voice })),
     end: async () => endOutcome(await raw('end', { method: 'POST', ...json({}) })),
     state: async () => parseState(await call('state')),
   }

@@ -1,11 +1,18 @@
 // Hold a spoken note: record → stop → Polaris transcribes (Parakeet) → the words come back once, when done.
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { useNow } from '@vueuse/core'
 import type { ReviewApi } from './api'
 
 export type RecState = 'idle' | 'rec' | 'busy' | 'denied'
 
 export function useRecorder(api: ReviewApi, onText: (text: string, ms: number | null) => void) {
   const state = ref<RecState>('idle')
+  const since = ref(0)
+  const now = useNow({ interval: 1000 })
+  const clock = computed(() => {
+    const s = Math.max(0, Math.round((now.value.getTime() - since.value) / 1000))
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+  })
   let rec: MediaRecorder | undefined
 
   async function start() {
@@ -22,10 +29,11 @@ export function useRecorder(api: ReviewApi, onText: (text: string, ms: number | 
         state.value = 'idle'
       }
       rec.start()
+      since.value = Date.now()
       state.value = 'rec'
     }
     catch { state.value = 'denied' }
   }
   const stop = () => rec?.state === 'recording' && rec.stop()
-  return { state, toggle: () => (state.value === 'rec' ? stop() : state.value === 'idle' ? start() : undefined) }
+  return { state, clock, toggle: () => (state.value === 'rec' ? stop() : state.value === 'idle' ? start() : undefined) }
 }

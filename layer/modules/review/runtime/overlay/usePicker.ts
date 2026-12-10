@@ -33,17 +33,6 @@ export function usePicker(host: HTMLElement) {
     picked.value = null
     hovered.value = null
   }
-  const widen = () => {
-    const up = picked.value?.parentElement
-    if (up && up !== document.body) picked.value = up
-  }
-  const narrow = () => {
-    const el = picked.value, p = at.value
-    if (!el || !p) return
-    const stack = document.elementsFromPoint(p.x, p.y).filter(n => n !== host)
-    const down = stack[stack.indexOf(el) - 1]
-    if (down) picked.value = down
-  }
   useEventListener(window, 'keydown', (e: KeyboardEvent) => {
     if (e.code === 'KeyR' && e.altKey && e.shiftKey) {
       active.value = !active.value
@@ -55,5 +44,5 @@ export function usePicker(host: HTMLElement) {
     }
   }, { capture: true })
 
-  return { active, hovered, picked, at, clear, widen, narrow }
+  return { active, hovered, picked, at, clear }
 }

@@ -38,3 +38,9 @@ export interface Thread { root: Row, replies: Row[] }
 
 /** queued → fixed (an agent says so, waiting on you) → verified; `moved` = the element can't be found any more. */
 export type PinState = 'queued' | 'fixed' | 'verified' | 'moved'
+
+/** `site:<siteId>/<path>` → `/<path>` (Polaris `siteRef`). */
+export const routeOf = (ref: string): string => `/${ref.slice(ref.indexOf('/') + 1)}`
+
+/** What a comment is about, for a list row: `hero › Primary CTA`, else its route. */
+export const whereOf = (row: Row): string => [row.anchor?.section, row.anchor?.label].filter(Boolean).join(' › ') || routeOf(row.ref)

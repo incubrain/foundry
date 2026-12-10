@@ -1,16 +1,12 @@
 <script setup lang="ts">
+// This route's pins. Absolutely positioned in document coordinates (pinAt.ts), so they
+// scroll exactly with the page and are simply off-screen when their element is.
 import { computed } from 'vue'
-import ThreadCard from './ThreadCard.vue'
-import type { ReviewApi } from './api'
 import type { Pin } from './useAnchors'
 
-const props = defineProps<{ pins: Pin[], api: ReviewApi }>()
-defineEmits<{ changed: [] }>()
-/** The thread whose card is open — set by a pin here or a row in the pill list. */
-const open = defineModel<string>()
+const props = defineProps<{ pins: Pin[] }>()
+defineEmits<{ open: [id: string] }>()
 const shown = computed(() => props.pins.filter(p => p.el && p.state !== 'verified'))
-const current = computed(() => props.pins.find(p => p.thread.root.id === open.value))
-const at = (p: Pin) => ({ left: `${Math.max(4, p.x - 10)}px`, top: `${Math.max(4, p.y - 10)}px` })
 </script>
 
 <template>
@@ -19,16 +15,10 @@ const at = (p: Pin) => ({ left: `${Math.max(4, p.x - 10)}px`, top: `${Math.max(4
     :key="p.thread.root.id"
     class="pin"
     :class="p.state"
-    :style="at(p)"
-    @click="open = p.thread.root.id"
+    :style="p.style"
+    :aria-label="`Comment ${p.n}`"
+    @click="$emit('open', p.thread.root.id)"
   >
     {{ p.n }}
   </button>
-  <ThreadCard
-    v-if="current"
-    :pin="current"
-    :api="api"
-    @changed="$emit('changed')"
-    @close="open = undefined"
-  />
 </template>

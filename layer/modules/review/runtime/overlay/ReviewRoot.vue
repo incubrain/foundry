@@ -1,48 +1,46 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useReview } from './useReview'
-import Composer from './Composer.vue'
-import PickBox from './PickBox.vue'
+import Ended from './Ended.vue'
+import PickLayer from './PickLayer.vue'
 import PinLayer from './PinLayer.vue'
 import ReviewPill from './ReviewPill.vue'
+import Slideover from './Slideover.vue'
 import type { ReviewCtx } from './types'
 
 const props = defineProps<{ ctx: ReviewCtx, host: HTMLElement }>()
-const { api, picker, pins, state, busy, save, refresh } = useReview(props.ctx, props.host)
-const open = ref<string>()
+const { api, picker, pins, here, state, busy, save, refresh } = useReview(props.ctx, props.host)
 const { active, hovered, picked } = picker
+const list = ref(false)
+const focus = ref<string>()
+const ended = ref(false)
+const open = (id: string) => [focus.value, list.value] = [id, true]
 </script>
 
 <template>
-  <PinLayer
-    v-model="open"
-    :pins="pins"
-    :api="api"
-    @changed="refresh"
-  />
-  <PickBox
-    v-if="active"
-    :el="picked ?? hovered"
-    :locked="!!picked"
-    :root="ctx.root"
-  />
-  <Composer
-    v-if="picked"
-    :el="picked"
-    :api="api"
-    :busy="busy"
-    @save="save"
-    @cancel="picker.clear"
-    @widen="picker.widen"
-    @narrow="picker.narrow"
-  />
-  <ReviewPill
-    :active="active"
-    :pins="pins"
-    :state="state"
-    :api="api"
-    @toggle="active = !active"
-    @open="open = $event"
-    @changed="refresh"
-  />
+  <Ended v-if="ended" />
+  <template v-else>
+    <PinLayer
+      :pins="here"
+      @open="open"
+    />
+    <PickLayer
+      v-bind="{ active, hovered, picked, api, busy, root: ctx.root }"
+      @save="save"
+      @cancel="picker.clear"
+    />
+    <Slideover
+      v-if="list"
+      v-bind="{ pins, api, state, focus }"
+      @close="list = false"
+      @changed="refresh"
+    />
+    <ReviewPill
+      v-bind="{ active, list, pins, state, api }"
+      @toggle="active = !active"
+      @list="list = !list"
+      @changed="refresh"
+      @ended="ended = true"
+    />
+  </template>
 </template>

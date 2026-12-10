@@ -1,23 +1,17 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, toRef } from 'vue'
-import ComposerBar from './ComposerBar.vue'
+import { computed, ref, toRef } from 'vue'
+import NoteBox from './NoteBox.vue'
 import { useCardPos } from './useCardPos'
-import { useRecorder } from './useRecorder'
+import { resolveSource } from './source'
 import type { ReviewApi } from './api'
 
-const props = defineProps<{ el: Element, api: ReviewApi, busy: boolean }>()
-const emit = defineEmits<{ save: [text: string, voice: boolean], cancel: [], widen: [], narrow: [] }>()
+const props = defineProps<{ el: Element, api: ReviewApi, busy: boolean, root?: string }>()
+const emit = defineEmits<{ save: [text: string, voice: boolean], cancel: [] }>()
 const text = ref('')
 const voice = ref(false)
-const box = ref<HTMLTextAreaElement>()
 const pos = useCardPos(toRef(props, 'el'))
-const { state, toggle } = useRecorder(props.api, (t) => {
-  text.value = text.value ? `${text.value} ${t}` : t
-  voice.value = true
-})
-const mic = computed(() => ({ idle: '🎙 Talk', rec: '■ Stop', busy: '… hearing you', denied: 'Mic blocked — type' })[state.value])
-const save = () => emit('save', text.value, voice.value)
-onMounted(() => box.value?.focus())
+const what = computed(() => resolveSource(props.el, props.root)?.source ?? props.el.tagName.toLowerCase())
+const save = () => !props.busy && text.value.trim() && emit('save', text.value, voice.value)
 </script>
 
 <template>
@@ -25,23 +19,32 @@ onMounted(() => box.value?.focus())
     class="card"
     :style="pos"
   >
-    <textarea
-      ref="box"
+    <div class="head">
+      <span><b>Comment</b> · {{ what }}</span><span class="brand">Polaris review</span>
+    </div>
+    <NoteBox
       v-model="text"
-      rows="3"
-      aria-label="Comment"
+      v-model:voice="voice"
+      :api="api"
       placeholder="What's wrong here? Type, or talk."
-      @keydown.meta.enter.prevent="save"
+      @submit="save"
     />
-    <ComposerBar
-      :mic="mic"
-      :recording="state"
-      :can-save="!busy && !!text.trim()"
-      @mic="toggle"
-      @widen="emit('widen')"
-      @narrow="emit('narrow')"
-      @cancel="emit('cancel')"
-      @save="save"
-    />
+    <div class="row">
+      <span class="soft">Enter saves · Esc cancels</span>
+      <span class="grow" />
+      <button
+        class="ghost"
+        @click="emit('cancel')"
+      >
+        Cancel
+      </button>
+      <button
+        class="go"
+        :disabled="busy || !text.trim()"
+        @click="save"
+      >
+        Save ↵
+      </button>
+    </div>
   </div>
 </template>

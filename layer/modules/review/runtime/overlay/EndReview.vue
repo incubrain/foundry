@@ -6,8 +6,8 @@ import type { ReviewApi } from './api'
 import type { Pin } from './useAnchors'
 
 const props = defineProps<{ api: ReviewApi, state: SiteState | null, pins: Pin[] }>()
-const emit = defineEmits<{ changed: [] }>()
-const { sending, sent, note, end } = useEnd(props.api, () => emit('changed'))
+const emit = defineEmits<{ changed: [], ended: [] }>()
+const { sending, sent, note, end } = useEnd(props.api, () => emit('changed'), () => emit('ended'))
 const states = computed(() => props.pins.map(p => p.state))
 const status = computed(() => statusOf(props.state, sent.value, states.value))
 const reload = () => location.reload()

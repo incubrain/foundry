@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildAnchor, cssPath, findAnchor } from '@incubrain/foundry/modules/review/runtime/overlay/anchor'
 import { relativeFile, resolveSource } from '@incubrain/foundry/modules/review/runtime/overlay/source'
 import { pinState } from '@incubrain/foundry/modules/review/runtime/overlay/useAnchors'
+import { pinAt } from '@incubrain/foundry/modules/review/runtime/overlay/pinAt'
 import type { Thread } from '@incubrain/foundry/modules/review/runtime/overlay/types'
 
 type Traced = Element & { __vnode?: { props: object } }
@@ -108,5 +109,25 @@ describe('buildAnchor / findAnchor', () => {
     items[1]!.textContent = 'Beta Corporation Ltd'
 
     expect(findAnchor(anchor, ROOT)).toBe(items[1])
+  })
+})
+
+describe('pinAt: no scroll listener — the browser scrolls the pin', () => {
+  it('sits at the element top-left in DOCUMENT coordinates (absolute), so it scrolls with the page', () => {
+    document.body.innerHTML = '<p id="t">x</p>'
+    const el = document.getElementById('t')!
+    el.getBoundingClientRect = () => ({ left: 100, top: 50 }) as DOMRect
+    vi.stubGlobal('scrollY', 400)
+    expect(pinAt(el)).toEqual({ position: 'absolute', left: '90px', top: '440px' })
+    vi.unstubAllGlobals()
+  })
+
+  it('inside a fixed header it is fixed in viewport coordinates (the header does not scroll)', () => {
+    document.body.innerHTML = '<nav style="position:fixed"><a id="t">Pricing</a></nav>'
+    const el = document.getElementById('t')!
+    el.getBoundingClientRect = () => ({ left: 40, top: 70 }) as DOMRect
+    vi.stubGlobal('scrollY', 900)
+    expect(pinAt(el)).toEqual({ position: 'fixed', left: '30px', top: '60px' })
+    vi.unstubAllGlobals()
   })
 })

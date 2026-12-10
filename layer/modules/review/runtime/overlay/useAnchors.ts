@@ -1,14 +1,16 @@
-// Pins: every thread's anchor, re-found as the page changes (scroll, resize, edits, HMR).
+// Pins: every thread's anchor, re-found as the page changes (resize, edits, HMR) — never on scroll.
+// A pin is absolutely positioned in DOCUMENT coordinates, so it scrolls with the page natively (no JS lag).
 import { computed, ref, type Ref } from 'vue'
-import { useEventListener, useMutationObserver, useThrottleFn } from '@vueuse/core'
+import { useEventListener, useMutationObserver, useResizeObserver, useThrottleFn } from '@vueuse/core'
 import { findAnchor } from './anchor'
-import type { PinState, Thread } from './types'
+import { pinAt } from './pinAt'
+import { routeOf, type PinState, type Thread } from './types'
 
-export interface Pin { thread: Thread, n: number, el: Element | null, state: PinState, x: number, y: number }
+export interface Pin { thread: Thread, n: number, el: Element | null, state: PinState, here: boolean, style: Record<string, string> }
 
 /**
  * queued → fixed (an agent says so, waiting on you) → verified. A fix often rewrites the very element, so fixed outranks
- *  moved (it is still checkable from the pill list); an unfound element that is not fixed yet = moved.
+ *  moved (it is still checkable from the slideover); an unfound element that is not fixed yet = moved.
  */
 export function pinState(t: Thread, found: boolean): PinState {
   const done = t.root.done_in ?? ''
@@ -17,28 +19,20 @@ export function pinState(t: Thread, found: boolean): PinState {
   return found ? 'queued' : 'moved'
 }
 
-export function useAnchors(threads: Ref<Thread[]>, root?: string) {
-  const structure = ref(0)
+export function useAnchors(threads: Ref<Thread[]>, route: Ref<string>, root?: string) {
   const layout = ref(0)
-  const bumpLayout = useThrottleFn(() => layout.value++, 80, true, true)
-  const bumpStructure = useThrottleFn(() => {
-    structure.value++
-    layout.value++
-  }, 250, true, true)
-  useEventListener(window, 'scroll', bumpLayout, { passive: true, capture: true })
-  useEventListener(window, 'resize', bumpStructure)
-  useMutationObserver(() => document.body, bumpStructure, { childList: true, subtree: true, characterData: true })
+  const bump = useThrottleFn(() => layout.value++, 200, true, true)
+  useEventListener(window, 'resize', bump)
+  useResizeObserver(document.body, bump)
+  useMutationObserver(() => document.body, bump, { childList: true, subtree: true, characterData: true })
 
-  const found = computed(() => {
-    void structure.value
-    return threads.value.map(t => (t.root.anchor ? findAnchor(t.root.anchor, root) : null))
-  })
   return computed<Pin[]>(() => {
     void layout.value
     return threads.value.map((thread, i) => {
-      const el = found.value[i]
-      const r = el?.isConnected ? el.getBoundingClientRect() : undefined
-      return { thread, n: i + 1, el: r && el ? el : null, state: pinState(thread, !!r), x: r?.left ?? 0, y: r?.top ?? 0 }
+      const here = routeOf(thread.root.ref) === route.value
+      const el = here && thread.root.anchor ? findAnchor(thread.root.anchor, root) : null
+      const found = !!el?.isConnected
+      return { thread, n: i + 1, el: found ? el : null, here, state: pinState(thread, found || !here), style: found ? pinAt(el!) : {} }
     })
   })
 }

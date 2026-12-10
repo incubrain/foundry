@@ -4,7 +4,8 @@ import type { PinState } from './types'
 /** Where this site's review stands: commenting → an agent is fixing → fixes wait on you → all checked. */
 export type Sitting = 'reviewing' | 'building' | 'verify' | 'done'
 export interface SiteState { sitting: Sitting, open: number, to_check: number }
-export type EndOutcome = { ok: true, threads: number } | { ok: false, reason: 'none' | 'failed' }
+/** `closed`: Polaris is stopping this dev server and has raised itself — the page is done. */
+export type EndOutcome = { ok: true, threads: number, closed: boolean } | { ok: false, reason: 'none' | 'failed' }
 export interface Status { tone: 'building' | 'check' | 'done', text: string }
 
 const SITTINGS: Sitting[] = ['reviewing', 'building', 'verify', 'done']
@@ -17,8 +18,8 @@ export function parseState(body: { sitting?: unknown, open?: unknown, to_check?:
 }
 
 /** `POST /api/site-review/end` reply → outcome. 409 = nothing open to send. */
-export function endOutcome(reply: { status: number, body: { ok?: boolean, threads?: unknown } | null } | null): EndOutcome {
-  if (reply?.body?.ok) return { ok: true, threads: count(reply.body.threads) }
+export function endOutcome(reply: { status: number, body: { ok?: boolean, threads?: unknown, closed?: unknown } | null } | null): EndOutcome {
+  if (reply?.body?.ok) return { ok: true, threads: count(reply.body.threads), closed: reply.body.closed === true }
   return { ok: false, reason: reply?.status === 409 ? 'none' : 'failed' }
 }
 

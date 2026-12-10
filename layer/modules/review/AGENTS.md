@@ -12,7 +12,13 @@ Dev only (`review.enabled: 'dev'`), operator only, no visitor signal — not par
   `overlay/api.ts` (`/api/site-review/*`, header `x-site-review-token`). `end()` takes no
   parameters — Polaris decides what runs from the token's site.
 - Overlay components stay ≤50 lines (lint-formatted); split into a composable or small child.
-- One visible-only poll (`useThreads`) refreshes this route's threads and the site's `state`.
+- One visible-only poll (`useThreads`) refreshes the site's threads (all routes: the slideover lists them; pins filter
+  to this route) and the site's `state`.
+- Pins never listen to scroll: `pinAt.ts` puts them in document coordinates (absolute), or fixed inside a fixed
+  header. CSS anchor positioning does not resolve from the shadow root — don't reintroduce it.
+- Before End review a comment can be edited, deleted or given more context (reply) from the slideover; Polaris
+  answers 409 once a run holds it. End review's reply `closed: true` → the page shows "Review sent" and leaves
+  (`window.close()`, or `postMessage({type:'polaris-review:ended'})` to a framing Polaris).
 
 ## File Map
 
@@ -25,7 +31,8 @@ layer/modules/review/
         ├── api.ts, sitting.ts # Polaris calls; pure state → pill text, canEnd, end outcome
         ├── anchor.ts, source.ts   # build/re-find an element anchor; traced source file:line
         ├── useThreads/useAnchors/usePicker/useRecorder/useEnd/useReview.ts
-        └── *.vue              # ReviewRoot → PinLayer/ThreadCard/VerifyBar, Composer, ReviewPill/EndReview
+        └── *.vue              # ReviewRoot → PinLayer, PickLayer(PickBox, Composer→NoteBox→MicButton),
+                               #   Slideover→SlideCard→CardFoot(CardEditor|CardActions|VerifyBar), ReviewPill→EndReview, Ended
 ```
 
 Pin states: `queued` → `fixed` (`done_in: fix:<sha>`, status resolved; outranks `moved`) →

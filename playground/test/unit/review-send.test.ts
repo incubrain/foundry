@@ -3,7 +3,7 @@ import { isLoopbackOrigin } from '@incubrain/foundry/modules/review/origin'
 import { makeApi, type ReviewApi } from '@incubrain/foundry/modules/review/runtime/overlay/api'
 import { canEnd, endNote, endOutcome, parseState, statusOf } from '@incubrain/foundry/modules/review/runtime/overlay/sitting'
 import { pinState } from '@incubrain/foundry/modules/review/runtime/overlay/useAnchors'
-import { useEnd } from '@incubrain/foundry/modules/review/runtime/overlay/useEnd'
+import { leave, useEnd } from '@incubrain/foundry/modules/review/runtime/overlay/useEnd'
 import type { Thread } from '@incubrain/foundry/modules/review/runtime/overlay/types'
 
 const ctx = { token: 'rv_abc', origin: 'http://localhost:4317', nuxtApp: { hook: () => {} } }
@@ -23,7 +23,7 @@ afterEach(() => {
 describe('api end / state request shapes', () => {
   it('end: POSTs an empty JSON body with the token, and nothing that picks what runs', async () => {
     const fetchMock = stubFetch().mockResolvedValue(reply(200, { ok: true, threads: 3, run: { id: 'r1', state: 'queued' } }))
-    expect(await makeApi(ctx).end()).toEqual({ ok: true, threads: 3 })
+    expect(await makeApi(ctx).end()).toEqual({ ok: true, threads: 3, closed: false })
     const [url, init] = fetchMock.mock.calls[0]!
     expect(url).toBe('http://localhost:4317/api/site-review/end')
     expect(init).toMatchObject({ method: 'POST', body: '{}', headers: { 'x-site-review-token': 'rv_abc', 'content-type': 'application/json' } })
@@ -67,7 +67,7 @@ describe('sitting → what the pill says', () => {
   })
 
   it('endOutcome / endNote: sent, nothing open, failed', () => {
-    expect(endOutcome({ status: 200, body: { ok: true, threads: 2 } })).toEqual({ ok: true, threads: 2 })
+    expect(endOutcome({ status: 200, body: { ok: true, threads: 2 } })).toEqual({ ok: true, threads: 2, closed: false })
     expect(endNote(endOutcome({ status: 409, body: null }))).toMatch(/^Nothing open/)
     expect(endNote(endOutcome(null))).toMatch(/^Could not reach Polaris/)
     expect(endNote({ ok: true, threads: 1 })).toBe('')
@@ -121,7 +121,7 @@ describe('useEnd', () => {
   it('says so inline when nothing is open, and forgets the note after a few seconds', async () => {
     vi.useFakeTimers()
     const changed = vi.fn()
-    const end = useEnd(apiWith(async () => ({ ok: false, reason: 'none' })), changed)
+    const end = useEnd(apiWith(async () => ({ ok: false, reason: 'none' })), changed, vi.fn())
     await end.end()
     expect(end.note.value).toMatch(/^Nothing open/)
     expect(end.sent.value).toBe(false)
@@ -131,14 +131,49 @@ describe('useEnd', () => {
   })
 
   it('marks sent on success and refreshes; a second click while sending is ignored', async () => {
-    const send = vi.fn<ReviewApi['end']>(async () => ({ ok: true, threads: 2 }))
+    const send = vi.fn<ReviewApi['end']>(async () => ({ ok: true, threads: 2, closed: false }))
     const changed = vi.fn()
-    const end = useEnd(apiWith(send), changed)
+    const end = useEnd(apiWith(send), changed, vi.fn())
     await Promise.all([end.end(), end.end()])
     expect(send).toHaveBeenCalledOnce()
     expect(end.sent.value).toBe(true)
     expect(end.note.value).toBe('')
     expect(changed).toHaveBeenCalledOnce()
+  })
+
+  it('when Polaris closes the loop (closed), the page ends and leaves: closes the tab, or tells the framing Polaris', async () => {
+    const ended = vi.fn()
+    const close = vi.spyOn(window, 'close').mockImplementation(() => {})
+    const end = useEnd(apiWith(async () => ({ ok: true, threads: 1, closed: true })), vi.fn(), ended)
+    await end.end()
+    expect(ended).toHaveBeenCalledOnce()
+    expect(close).toHaveBeenCalledOnce()
+    const post = vi.fn()
+    vi.stubGlobal('parent', { postMessage: post })
+    leave()
+    expect(post).toHaveBeenCalledWith({ type: 'polaris-review:ended' }, '*')
+  })
+})
+
+describe('api: edit, remove, reply before End review', () => {
+  it('POSTs each to its comment with the token; a refusal (409 once a run holds it) is false', async () => {
+    const fetchMock = stubFetch().mockImplementation(async () => reply(200, { ok: true, row: {} }))
+    const a = makeApi(ctx)
+    expect(await a.edit('c1', 'reworded')).toBe(true)
+    expect(await a.remove('c1')).toBe(true)
+    expect(await a.reply('c1', 'also the icon', true)).toBe(true)
+    expect(fetchMock.mock.calls.map(([u, i]) => [u, i?.body])).toEqual([
+      ['http://localhost:4317/api/site-review/comments/c1/edit', '{"text":"reworded"}'],
+      ['http://localhost:4317/api/site-review/comments/c1/remove', '{}'],
+      ['http://localhost:4317/api/site-review/comments/c1/reply', '{"text":"also the icon","voice":true}'],
+    ])
+    fetchMock.mockResolvedValueOnce(reply(409, { ok: false, error: 'a run holds it' }))
+    expect(await a.edit('c1', 'late')).toBe(false)
+  })
+
+  it('end reply: closed is read only when Polaris says true', async () => {
+    stubFetch().mockResolvedValue(reply(200, { ok: true, threads: 2, closed: true, focus: 'site-review:x' }))
+    expect(await makeApi(ctx).end()).toEqual({ ok: true, threads: 2, closed: true })
   })
 })
 
