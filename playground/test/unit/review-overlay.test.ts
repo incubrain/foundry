@@ -37,6 +37,12 @@ describe('pill: End review', () => {
     expect(button(w, 'End review')).toBeUndefined()
   })
 
+  it('says it waits on a Polaris decision, with no send button, while blocked', () => {
+    const w = pill({ sitting: 'blocked', open: 2, to_check: 0 }, [pin('queued')], api())
+    expect(w.text()).toContain('Waiting on you — decision in Polaris')
+    expect(button(w, 'End review')).toBeUndefined()
+  })
+
   it('shows "N to check" with a Reload, then "All checked"', () => {
     const check = pill({ sitting: 'verify', open: 0, to_check: 3 }, [pin('fixed')], api())
     expect(check.text()).toContain('3 to check')

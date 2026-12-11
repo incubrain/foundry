@@ -1,14 +1,15 @@
 // Pure mapping from what Polaris says (and what the pins show) to what the pill says. No DOM, no fetch.
 import type { PinState } from './types'
 
-/** Where this site's review stands: commenting → an agent is fixing → fixes wait on you → all checked. */
-export type Sitting = 'reviewing' | 'building' | 'verify' | 'done'
+// Where this site's review stands: commenting → an agent is fixing → fixes wait on you → all checked.
+// `blocked`: the fix run left only human-gated work; it waits on a decision in the Polaris Inbox.
+export type Sitting = 'reviewing' | 'building' | 'blocked' | 'verify' | 'done'
 export interface SiteState { sitting: Sitting, open: number, to_check: number }
 /** `closed`: Polaris is stopping this dev server and has raised itself — the page is done. */
 export type EndOutcome = { ok: true, threads: number, closed: boolean } | { ok: false, reason: 'none' | 'failed' }
 export interface Status { tone: 'building' | 'check' | 'done', text: string }
 
-const SITTINGS: Sitting[] = ['reviewing', 'building', 'verify', 'done']
+const SITTINGS: Sitting[] = ['reviewing', 'building', 'blocked', 'verify', 'done']
 const count = (n: unknown) => (typeof n === 'number' && n > 0 ? Math.floor(n) : 0)
 
 /** `GET /api/site-review/state` body → state, or null when it is not the shape we know. */
@@ -28,16 +29,17 @@ export function statusOf(state: SiteState | null, sent: boolean, pins: PinState[
   const building: Status = { tone: 'building', text: 'Sent — fixing…' }
   const check = (n: number): Status => ({ tone: 'check', text: `${n} to check` })
   const done: Status = { tone: 'done', text: 'All checked' }
-  if (state) return { reviewing: null, building, verify: check(state.to_check), done }[state.sitting]
+  const blocked: Status = { tone: 'check', text: 'Waiting on you — decision in Polaris' }
+  if (state) return { reviewing: null, building, blocked, verify: check(state.to_check), done }[state.sitting]
   if (sent) return building
   const fixed = pins.filter(p => p === 'fixed').length
   if (fixed) return check(fixed)
   return pins.length && pins.every(p => p === 'verified') ? done : null
 }
 
-/** "End review" is the only send: offer it while something is open and no run is already fixing. */
+/** "End review" is the only send: offer it while something is open and no run holds the site (fixing or blocked). */
 export function canEnd(state: SiteState | null, pins: PinState[]): boolean {
-  return state ? state.sitting !== 'building' && state.open > 0 : pins.includes('queued')
+  return state ? state.sitting !== 'building' && state.sitting !== 'blocked' && state.open > 0 : pins.includes('queued')
 }
 
 export const endNote = (o: EndOutcome): string =>

@@ -66,6 +66,13 @@ describe('sitting → what the pill says', () => {
     expect(parseState(null)).toBeNull()
   })
 
+  it('blocked: Polaris waits on a decision — the pill says so and End review stays off', () => {
+    const blocked = parseState({ sitting: 'blocked', open: 2, to_check: 0 })
+    expect(blocked).toEqual({ sitting: 'blocked', open: 2, to_check: 0 })
+    expect(statusOf(blocked, true, ['queued'])).toEqual({ tone: 'check', text: 'Waiting on you — decision in Polaris' })
+    expect(canEnd(blocked, ['queued'])).toBe(false)
+  })
+
   it('endOutcome / endNote: sent, nothing open, failed', () => {
     expect(endOutcome({ status: 200, body: { ok: true, threads: 2 } })).toEqual({ ok: true, threads: 2, closed: false })
     expect(endNote(endOutcome({ status: 409, body: null }))).toMatch(/^Nothing open/)
