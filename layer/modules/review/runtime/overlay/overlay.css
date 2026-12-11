@@ -57,9 +57,9 @@ button.end { background: transparent; color: var(--accent); border-color: var(--
 .slideover .list { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
 .slideover footer { padding: 14px 18px; border-top: 1px solid var(--line); font-size: 13px; line-height: 19px; color: var(--ink-faint); } .slideover footer b { color: var(--ink); }
 .slide-card { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 20px; }
+.slide-card.logs { border-color: color-mix(in srgb, var(--highlight) 40%, var(--line)); }
 .slide-card.focused { border-color: var(--accent); }
 .slide-card.moved { border-style: dashed; border-color: var(--warn); }
-.slide-card.logs { border-left: 3px solid var(--highlight); }
 .chip { flex: none; padding: 0 6px; border: 1px solid var(--highlight); border-radius: 999px; color: var(--highlight); font-size: 11px; line-height: 16px; }
 .slide-card p { margin: 0; } .slide-card .reply { color: var(--ink-soft); border-left: 2px solid var(--line-2); padding-left: 8px; }
 .slide-card small { font-size: 12px; color: var(--ink-faint); }
