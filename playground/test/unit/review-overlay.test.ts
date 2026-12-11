@@ -16,7 +16,7 @@ const pin = (state: PinState): Pin => ({
   here: true,
   style: {},
 })
-const api = (over: Partial<ReviewApi> = {}) => ({ end: vi.fn(async () => ({ ok: true as const, threads: 1, closed: false })), verify: vi.fn(async () => true), edit: vi.fn(async () => true), remove: vi.fn(async () => true), reply: vi.fn(async () => true), ...over }) as unknown as ReviewApi
+const api = (over: Partial<ReviewApi> = {}) => ({ end: vi.fn(async () => ({ ok: true as const, threads: 1, closed: false })), verify: vi.fn(async () => true), edit: vi.fn(async () => true), remove: vi.fn(async () => true), reply: vi.fn(async () => true), reviewLogs: vi.fn(async () => 0), ...over }) as unknown as ReviewApi
 const pill = (state: SiteState | null, pins: Pin[], a: ReviewApi) => mount(ReviewPill, { props: { active: false, list: false, pins, state, api: a } })
 const button = (w: ReturnType<typeof pill>, text: string) => w.findAll('button').find(b => b.text() === text)
 

@@ -6,7 +6,7 @@ import type { SiteState } from './sitting'
 import type { Pin } from './useAnchors'
 
 defineProps<{ active: boolean, list: boolean, pins: Pin[], state: SiteState | null, api: ReviewApi }>()
-const emit = defineEmits<{ toggle: [], list: [], changed: [], ended: [] }>()
+const emit = defineEmits<{ toggle: [], list: [], changed: [], ended: [], logs: [] }>()
 </script>
 
 <template>
@@ -37,6 +37,7 @@ const emit = defineEmits<{ toggle: [], list: [], changed: [], ended: [] }>()
       :pins="pins"
       @changed="emit('changed')"
       @ended="emit('ended')"
+      @logs="emit('logs')"
     />
   </div>
 </template>

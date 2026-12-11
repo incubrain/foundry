@@ -32,7 +32,7 @@ export function useAnchors(threads: Ref<Thread[]>, route: Ref<string>, root?: st
       const here = routeOf(thread.root.ref) === route.value
       const el = here && thread.root.anchor ? findAnchor(thread.root.anchor, root) : null
       const found = !!el?.isConnected
-      return { thread, n: i + 1, el: found ? el : null, here, state: pinState(thread, found || !here), style: found ? pinAt(el!) : {} }
+      return { thread, n: i + 1, el: found ? el : null, here, state: pinState(thread, found || !here || !thread.root.anchor), style: found ? pinAt(el!) : {} }
     })
   })
 }

@@ -6,8 +6,8 @@ import type { ReviewApi } from './api'
 import type { Pin } from './useAnchors'
 
 const props = defineProps<{ api: ReviewApi, state: SiteState | null, pins: Pin[] }>()
-const emit = defineEmits<{ changed: [], ended: [] }>()
-const { sending, sent, note, end } = useEnd(props.api, () => emit('changed'), () => emit('ended'))
+const emit = defineEmits<{ changed: [], ended: [], logs: [] }>()
+const { busy, label, sent, note, armed, end } = useEnd(props.api, () => emit('changed'), () => emit('ended'), () => emit('logs'))
 const states = computed(() => props.pins.map(p => p.state))
 const status = computed(() => statusOf(props.state, sent.value, states.value))
 const reload = () => location.reload()
@@ -15,9 +15,9 @@ const reload = () => location.reload()
 
 <template>
   <span
-    v-if="note"
+    v-if="note || armed"
     class="note"
-  >{{ note }}</span>
+  >{{ note || armed }}</span>
   <span
     v-if="status"
     class="status"
@@ -34,9 +34,9 @@ const reload = () => location.reload()
   <button
     v-if="canEnd(state, states)"
     class="end"
-    :disabled="sending"
+    :disabled="busy"
     @click="end"
   >
-    {{ sending ? 'Sending…' : 'End review' }}
+    {{ label }}
   </button>
 </template>

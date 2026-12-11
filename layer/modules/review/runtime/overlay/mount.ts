@@ -1,5 +1,7 @@
 // One Shadow DOM host on <html> (not <body>: a transformed body would break `position: fixed`), Polaris-branded.
 import { createApp } from 'vue'
+import { makeApi } from './api'
+import { startLogs } from './logs'
 import ReviewRoot from './ReviewRoot.vue'
 import css from './overlay.css?inline'
 import type { NuxtApp } from '#app'
@@ -16,4 +18,5 @@ export function mountReview(token: string, nuxtApp: NuxtApp) {
   const mount = Object.assign(document.createElement('div'), { className: 'pr' })
   shadow.append(style, mount)
   createApp(ReviewRoot, { ctx, host }).mount(mount)
+  startLogs(makeApi(ctx), origin, fn => nuxtApp.hook('page:finish', fn))
 }

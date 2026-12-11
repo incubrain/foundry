@@ -123,7 +123,7 @@ describe('pinState after a fix lands', () => {
 })
 
 describe('useEnd', () => {
-  const apiWith = (end: ReviewApi['end']) => ({ end }) as ReviewApi
+  const apiWith = (end: ReviewApi['end']) => ({ end, reviewLogs: async () => 0 }) as unknown as ReviewApi
 
   it('says so inline when nothing is open, and forgets the note after a few seconds', async () => {
     vi.useFakeTimers()

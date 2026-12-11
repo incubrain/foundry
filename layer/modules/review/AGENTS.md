@@ -25,6 +25,11 @@ Dev only (`review.enabled: 'dev'`), operator only, no visitor signal — not par
   `runtime/console.client.ts` (no token needed) posts `{type:'polaris-review:console', level, text, at}` for
   console.log/info/warn/error/debug, uncaught errors and unhandled rejections, and `{type:'polaris-review:drawer'}` on
   Ctrl+`. It posts to that exact origin, never `'*'`; any other parent gets nothing. Formatting is pure in `console/format.ts`.
+- Log watcher: with a token (`runtime/token.ts`) the forwarder also taps warn/error (`console/tap.ts`, held until the
+  overlay drains it); `overlay/logs.ts` batches those plus one `load` row per page, and `[slow-request]` warns
+  (`overlay/slow.ts`, >2 s), to `POST logs` (3 s / 50 rows / pagehide keepalive). Never blocks, recurses or throws.
+- End review is two steps (`useEnd`): the first click runs `POST logs/review` ("Reading the logs…", ≤150 s); findings
+  (`note: 'logs:…'`, no anchor, a "from logs" chip) open the panel and arm the next click to send; none → it sends.
 
 ## File Map
 
@@ -44,4 +49,4 @@ layer/modules/review/
 
 Pin states: `queued` → `fixed` (`done_in: fix:<sha>`, status resolved; outranks `moved`) →
 `verified` (`done_in: verified:<sha>`). "Reopen" returns a pin to `queued`.
-Tests: `playground/test/unit/review-anchor.test.ts`, `review-send.test.ts`.
+Tests: `playground/test/unit/review-anchor.test.ts`, `review-send.test.ts`, `review-logs.test.ts`.

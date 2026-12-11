@@ -41,6 +41,7 @@ const open = (id: string) => [focus.value, list.value] = [id, true]
       @list="list = !list"
       @changed="refresh"
       @ended="ended = true"
+      @logs="list = true"
     />
   </template>
 </template>

@@ -1,35 +1,41 @@
 // Framed in Polaris: forward this page's console, uncaught errors and the drawer shortcut to the parent window.
 // Messages: { type: 'polaris-review:console', level, text, at } and { type: 'polaris-review:drawer' }.
+// `capture` (a review token is present): warn/error entries also go to the log watcher's tap, framed or not.
 import { clip, formatArg, formatArgs } from './format'
 import { parentOrigin, type Framed } from './parent'
+import { tap } from './tap'
 
 export const LEVELS = ['log', 'info', 'warn', 'error', 'debug'] as const
 export type Level = typeof LEVELS[number]
 const FLAG = '__polarisReviewConsole'
 
-type Win = Framed & Pick<Window, 'addEventListener'> & { console: Console, [FLAG]?: true }
+type Win = Framed & Pick<Window, 'addEventListener'> & { console: Console, location: { pathname?: string }, [FLAG]?: true }
 
-/** Installs once per window, and only when framed by a loopback origin. Returns whether it installed. */
-export function installForwarder(win: Win): boolean {
+/** Installs once per window, when framed by a loopback origin or capturing. Returns whether it installed. */
+export function installForwarder(win: Win, capture = false): boolean {
   const target = parentOrigin(win)
-  if (!target || win[FLAG]) return false
-  const origin: string = target
+  if ((!target && !capture) || win[FLAG]) return false
   win[FLAG] = true
   let busy = false // set while formatting/posting, so nothing it triggers is forwarded again
 
-  function post(message: object | (() => object)) {
+  function guard(run: () => void) {
     if (busy) return
     busy = true
     try {
-      win.parent.postMessage(typeof message === 'function' ? message() : message, origin)
+      run()
     }
     catch { /* never throw into the page */ }
     finally {
       busy = false
     }
   }
-  const send = (level: Level, text: () => string) =>
-    post(() => ({ type: 'polaris-review:console', level, text: text(), at: Date.now() }))
+  const send = (level: Level, text: () => string) => guard(() => {
+    const kept = capture && (level === 'warn' || level === 'error')
+    if (!target && !kept) return
+    const entry = { level, text: text(), at: Date.now() }
+    if (target) win.parent.postMessage({ type: 'polaris-review:console', ...entry }, target)
+    if (kept) tap({ level, text: entry.text, at: new Date(entry.at).toISOString(), route: win.location.pathname ?? '/' })
+  })
 
   for (const level of LEVELS) {
     const original = win.console[level]
@@ -46,10 +52,12 @@ export function installForwarder(win: Win): boolean {
   win.addEventListener('unhandledrejection', (e: PromiseRejectionEvent) =>
     send('error', () => clip(`Unhandled rejection: ${formatArg(e.reason)}`)))
   // Focus sits in the iframe most of the time: Ctrl+` here toggles Polaris's drawer. Space stays the overlay's.
-  win.addEventListener('keydown', (e: KeyboardEvent) => {
-    if (!e.ctrlKey || e.metaKey || e.altKey || e.code !== 'Backquote') return
-    e.preventDefault()
-    post({ type: 'polaris-review:drawer' })
-  }, true)
+  if (target) {
+    win.addEventListener('keydown', (e: KeyboardEvent) => {
+      if (!e.ctrlKey || e.metaKey || e.altKey || e.code !== 'Backquote') return
+      e.preventDefault()
+      guard(() => win.parent.postMessage({ type: 'polaris-review:drawer' }, target))
+    }, true)
+  }
   return true
 }

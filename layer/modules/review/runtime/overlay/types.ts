@@ -32,9 +32,15 @@ export interface Row {
   anchor: Anchor | null
   done_in?: string
   at: string
+  /** `logs:…` = a log watcher finding (author `agent:site-review-logs`, no anchor). */
+  note?: string
+  author?: { role: string, id: string }
 }
 
 export interface Thread { root: Row, replies: Row[] }
+
+/** Polaris wrote it from the site's logs, not the operator from a click. */
+export const fromLogs = (row: Row): boolean => !!row.note?.startsWith('logs:')
 
 /** queued → fixed (an agent says so, waiting on you) → verified; `moved` = the element can't be found any more. */
 export type PinState = 'queued' | 'fixed' | 'verified' | 'moved'

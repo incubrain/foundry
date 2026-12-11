@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import CardFoot from './CardFoot.vue'
 import { useCardActions } from './useCardActions'
-import { routeOf, whereOf } from './types'
+import { fromLogs, routeOf, whereOf } from './types'
 import type { ReviewApi } from './api'
 import type { Pin } from './useAnchors'
 
@@ -15,7 +15,7 @@ const act = useCardActions(props.api, () => root.value.id, () => emit('changed')
 <template>
   <article
     class="slide-card"
-    :class="[pin.state, { focused }]"
+    :class="[pin.state, { focused, logs: fromLogs(root) }]"
   >
     <button
       class="where"
@@ -23,6 +23,10 @@ const act = useCardActions(props.api, () => root.value.id, () => emit('changed')
       @click="emit('show')"
     >
       <b :class="['num', pin.state]">{{ pin.n }}</b><code>{{ whereOf(root) }}</code>
+      <span
+        v-if="fromLogs(root)"
+        class="chip"
+      >from logs</span>
     </button>
     <p>{{ root.text }}</p>
     <p
