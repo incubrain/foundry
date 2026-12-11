@@ -19,6 +19,12 @@ Dev only (`review.enabled: 'dev'`), operator only, no visitor signal — not par
 - Before End review a comment can be edited, deleted or given more context (reply) from the slideover; Polaris
   answers 409 once a run holds it. End review's reply `closed: true` → the page shows "Review sent" and leaves
   (`window.close()`, or `postMessage({type:'polaris-review:ended'})` to a framing Polaris).
+- `sitting: 'blocked'` = the fix run left only human-gated work, waiting on a decision in the Polaris Inbox: the pill
+  says "Waiting on you — decision in Polaris" and End review stays off (Polaris refuses a second run).
+- Framed by a loopback parent (`location.ancestorOrigins[0]`, checked in `runtime/console/parent.ts`),
+  `runtime/console.client.ts` (no token needed) posts `{type:'polaris-review:console', level, text, at}` for
+  console.log/info/warn/error/debug, uncaught errors and unhandled rejections, and `{type:'polaris-review:drawer'}` on
+  Ctrl+`. It posts to that exact origin, never `'*'`; any other parent gets nothing. Formatting is pure in `console/format.ts`.
 
 ## File Map
 
@@ -26,6 +32,7 @@ Dev only (`review.enabled: 'dev'`), operator only, no visitor signal — not par
 layer/modules/review/
 ├── index.ts, origin.ts        # module setup; pure loopback-origin check
 └── runtime/
+    ├── console.client.ts      # framed by Polaris → forward console/errors/Ctrl+` (console/: format, forward, parent)
     ├── gate.client.ts         # token check → lazy overlay
     └── overlay/
         ├── api.ts, sitting.ts # Polaris calls; pure state → pill text, canEnd, end outcome

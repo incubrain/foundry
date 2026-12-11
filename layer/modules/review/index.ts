@@ -19,7 +19,10 @@ export default defineNuxtModule<ReviewOptions>({
       return
     }
     nuxt.options.runtimeConfig.public.review = { origin: options.origin, root: nuxt.options.dev ? nuxt.options.rootDir : '' }
-    // The gate is the only review code every page load runs; the overlay is a lazy chunk behind it.
-    addPlugin({ src: createResolver(import.meta.url).resolve('./runtime/gate.client'), mode: 'client' })
+    const { resolve } = createResolver(import.meta.url)
+    // Framed by Polaris (a loopback parent) only: console, uncaught errors and Ctrl+` go to it. No token needed.
+    addPlugin({ src: resolve('./runtime/console.client'), mode: 'client' })
+    // The gate is the only other review code every page load runs; the overlay is a lazy chunk behind it.
+    addPlugin({ src: resolve('./runtime/gate.client'), mode: 'client' })
   },
 })
