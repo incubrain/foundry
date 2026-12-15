@@ -45,11 +45,12 @@ export default defineNuxtPlugin({
       })
     }
 
-    const previous = nuxtApp.vueApp.config.errorHandler
-    nuxtApp.vueApp.config.errorHandler = (error, instance, info) => {
+    // Not `vueApp.config.errorHandler`: Nuxt drops its own handler after hydration
+    // only if nobody wrapped it. Wrapped, it stays, and any later Vue error swaps
+    // the page for the full-screen error page.
+    nuxtApp.hook('vue:error', (error) => {
       report('vue_error', (error as Error)?.message ?? error, (error as Error)?.stack)
-      previous?.(error, instance, info)
-    }
+    })
 
     // A stale tab asking for a chunk the last deploy deleted — the page is
     // about to reload, so this is the only trace the visitor hit a broken load.

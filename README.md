@@ -82,7 +82,7 @@ SignalRow {
   content-free by construction — authored element identity and labels only, never pixel
   coordinates, input values, or keystrokes. Sections are named by `data-section` or a plain
   `<section id>`; `SectionWrapper` stamps it for you. `data-signal-ignore` excludes a subtree.
-- **Client errors** (`window.onerror`, `unhandledrejection`, Vue `errorHandler`) land in the
+- **Client errors** (`window.onerror`, `unhandledrejection`, Nuxt's `vue:error` hook) land in the
   same stream as `kind: 'log'` rows. So do Nitro request errors, server-side.
 - **Form captures** POST to `/api/v1/webhook` (historical route name — it is the
   form-capture endpoint, not a webhook sender), pass honeypot/timing and zod validation, and

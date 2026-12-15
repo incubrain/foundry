@@ -12,6 +12,10 @@
 * **seo:** sitemap `lastmod` from content `updated ?? date`; opt-in IndexNow ping on deploy (`indexNow.key` / `NUXT_INDEX_NOW_KEY`) (product-validator-j9u.3)
 * **cli:** `foundry-launch-check <url>` verifies the discovery launch checklist and exits 1 on any fail (product-validator-j9u.2)
 
+### Bug Fixes
+
+* **events:** a Vue error after first load no longer replaces the page with the full-screen error page; `vue_error` is now recorded from Nuxt's `vue:error` hook, so errors caught by `<NuxtErrorBoundary>` are recorded too (product-validator-yde)
+
 ### Changes
 
 * **content:** `business.legalName`, `foundingYear`, `logo` and `mission` are now optional; only `name` is required.
