@@ -17,8 +17,8 @@ import { createConnection, createServer } from 'node:net'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-// Island URLs carry an ohash of the request; ohash is hoisted (`shamefully-hoist` in .npmrc).
-import { hash } from 'ohash'
+// Nuxt's own function, so the hash follows the installed version (4.7 changed how it is made).
+import { getIslandHash } from '../../../node_modules/nuxt/dist/app/island-hash.js'
 import { setup, useTestContext } from '@nuxt/test-utils/e2e'
 
 await setup({
@@ -65,7 +65,7 @@ const waitForTcp = async (port: number) => {
 // public, so no secret is needed.
 const islandPath = () => {
   const name = 'NoSuchComponent'
-  return `/__nuxt_island/${name}_${hash([name, {}, {}, undefined]).replace(/[-_]/g, '')}.json`
+  return `/__nuxt_island/${name}_${getIslandHash({ name, props: {}, context: {} })}.json`
 }
 
 describe('cold start: island request before any page (product-validator-m0s.41)', () => {

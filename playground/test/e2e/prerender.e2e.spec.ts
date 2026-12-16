@@ -23,7 +23,8 @@ describe('nuxi generate', () => {
     execSync('npx nuxi generate', {
       cwd: rootDir,
       stdio: 'inherit',
-      env: { ...process.env, NODE_ENV: 'production' },
+      // @nuxtjs/sitemap fails the build when /sitemap.xml is prerendered without a site URL.
+      env: { ...process.env, NODE_ENV: 'production', NUXT_PUBLIC_SITE_URL: 'https://playground.test' },
     })
   }, 180_000)
 
