@@ -214,6 +214,11 @@ external tools for these.
   `oldestSeq`, `oldestTs`, `capacity`, `retentionDays`, `evictedSinceBoot`) to every page;
   a changed `epoch` means the buffer restarted and the consumer must reset its cursor. Page
   enumeration is `/sitemap.xml` (via `@nuxtjs/seo`).
+- Site review (dev only, not signal capture): `layer/modules/review` mounts a Polaris-branded overlay
+  only when the page carries a Polaris `rv_…` token. Comments post to Polaris on a loopback origin
+  (`review.origin`), pins re-find their element by anchor, **End review** is the one send, and each
+  pin then walks queued → fixed → verified on the page. Absent from builds — see
+  `layer/modules/review/AGENTS.md`.
 - SSR: Nuxt 4, use `import.meta.client` guards for client-only APIs or
   `.client.ts|.server.ts` file naming.
 
@@ -247,6 +252,7 @@ guides. Read the relevant guide when working on that module (not autoloaded):
 - [layer/modules/events/AGENTS.md](layer/modules/events/AGENTS.md) — Event tracking and signal export
 - [layer/modules/rss/AGENTS.md](layer/modules/rss/AGENTS.md) — RSS feed generation
 - [layer/modules/blog/AGENTS.md](layer/modules/blog/AGENTS.md) — Scheduled blog + the `foundry-blog` writer (CLI/MCP): liveness is decided per request in JS, `/blog/**` is never prerendered, user docs in `layer/modules/blog/README.md`
+- [layer/modules/review/AGENTS.md](layer/modules/review/AGENTS.md) — Polaris site-review overlay (dev only)
 
 > The `changelog` module (`Changelog.vue`, `useChangelog`, `changelog` collection) was removed —
 > a validation page has no need for a changelog.

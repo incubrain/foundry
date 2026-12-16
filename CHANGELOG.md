@@ -18,6 +18,7 @@
 * **events:** `referral: { class, source }` on `page_request` rows classifies answer-engine, search and social referrers (product-validator-j9u.1)
 * **events:** `booking_click` Site Event on every wa.me, tel: and `data-booking` link, with landing source (product-validator-j9u.7)
 * **layer:** `BookingLink` component — prefilled wa.me / tel: / booking-page link from business facts (product-validator-2z0.1)
+* **review:** site review overlay for Polaris, in `nuxt dev` only: opened with a Polaris `?polaris_review=rv_…` token, it lets the operator click an element, comment and send the comments to a fix run. Without a token the overlay never loads, and production builds contain none of it. Polaris must be on a loopback origin (`review.origin`, default `http://localhost:4317`); `review: { enabled: false }` turns it off (product-validator-oc3)
 * **seo:** sitemap `lastmod` from content `updated ?? date`; opt-in IndexNow ping on deploy (`indexNow.key` / `NUXT_INDEX_NOW_KEY`) (product-validator-j9u.3)
 * **cli:** `foundry-launch-check <url>` verifies the discovery launch checklist and exits 1 on any fail (product-validator-j9u.2)
 * **content-source:** a swappable content source with Payload built in: cached published reads, a signed secret preview page at `<foundry.content.preview>/posts/<slug>` (default `/preview`; noindex, no-store), live preview from the CMS admin, and the publish hook at `POST /api/cms/revalidate`. (product-validator-2su.17, product-validator-2su.18)
