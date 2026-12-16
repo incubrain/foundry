@@ -7,8 +7,7 @@ import {
   CMS_CACHE_BASE,
   cmsCachePrefixes,
   cmsPreviewRefusal,
-  CMS_PUBLISHABLE,
-  isCmsPublishable,
+  isCmsCollection,
   previewTokenFrom,
   safeEqual,
 } from './cms'
@@ -82,9 +81,8 @@ export default defineContentSource({
       // Another tenant's publish: nothing of ours is affected.
       return { revalidated: false, keys: [], reason: `tenant "${String(tenant)}" is not "${ours}"` }
     }
-    if (!isCmsPublishable(collection) || typeof slug !== 'string' || !slug) {
-      // A collection this source does not read: nothing cached here.
-      return { revalidated: false, keys: [], reason: `this site reads ${CMS_PUBLISHABLE.join('|')} only; got ${JSON.stringify(body)}` }
+    if (!isCmsCollection(collection) || typeof slug !== 'string' || !slug) {
+      return { revalidated: false, keys: [], reason: `expected { collection, slug, tenant }; got ${JSON.stringify(body)}` }
     }
     const storage = useStorage('cache')
     const prefixes = cmsCachePrefixes(collection, slug)

@@ -64,4 +64,7 @@ Failures throw `BlogError` from `blog/core/errors.mjs`.
 - `GET <preview>/posts/:slug?<token>`: the draft page. `noindex`, no-store, and a head equal to the live post's.
 - `GET /api/_foundry/content/preview?collection=posts&slug=...&<token>`
 - `POST /api/_foundry/content/live/:collection/:id?exp&sig`: live preview
-- `POST /api/cms/revalidate`: the CMS publish hook
+- `POST /api/cms/revalidate`: the CMS publish hook. It clears the post or page and its lists, and
+  any read a site caches itself for another collection of the tenant: use
+  `defineCachedFunction(fn, { name: 'cms', getKey })` with a key of `<collection>__list__<hash>`, or
+  `<collection>__s_<slug>__<hash>` (other characters in the slug become `_`) for one document

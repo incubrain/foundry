@@ -5,10 +5,14 @@
 // revalidate hook both build keys here, so they never disagree.
 
 /** Collections this source reads. Both have drafts (`_status`). */
-export const CMS_PUBLISHABLE = ['posts', 'pages'] as const
-export type CmsPublishable = typeof CMS_PUBLISHABLE[number]
-export const isCmsPublishable = (x: unknown): x is CmsPublishable =>
-  CMS_PUBLISHABLE.includes(x as CmsPublishable)
+export type CmsPublishable = 'posts' | 'pages'
+
+/**
+ * Any collection the publish hook may name. A site can cache its own CMS reads beside this
+ * source's (drewmacgibbon.com's thoughts) and the CMS has one hook per tenant, so the hook
+ * clears those too. Word characters only: nitro strips the rest from cache keys.
+ */
+export const isCmsCollection = (x: unknown): x is string => typeof x === 'string' && /^\w+$/.test(x)
 
 /** Published content is pushed (revalidate), so the TTL is only a backstop. */
 export const CMS_CACHE_MAX_AGE = 60 * 60
@@ -69,7 +73,7 @@ export function cmsCacheKey({ collection, params }: CmsQuery): string {
 }
 
 /** Key prefixes a publish of collection/slug must clear: the doc and its lists. */
-export function cmsCachePrefixes(collection: CmsPublishable, slug: string): string[] {
+export function cmsCachePrefixes(collection: string, slug: string): string[] {
   return [`${CMS_CACHE_BASE}:${collection}__${docToken(slug)}__`, `${CMS_CACHE_BASE}:${collection}__list__`]
 }
 
