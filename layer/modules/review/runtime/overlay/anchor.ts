@@ -2,7 +2,8 @@
 // Re-find mirrors Polaris `shared/notes/anchor.ts`: every same-tag candidate is scored on words, selector and source;
 // a miss is `null` (the pin shows as moved) — never a guess at the wrong element.
 import type { Anchor } from './types'
-import { resolveSource } from './source'
+import { boxOf, gapsOf, openTag, spacedText, stylesOf } from './look'
+import { chainOf, holdsOf, resolveSource } from './source'
 
 const squash = (s: string | null | undefined, max = 200) => (s ?? '').replace(/\s+/g, ' ').trim().slice(0, max)
 const words = (s: string) => new Set(squash(s, 400).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean))
@@ -25,7 +26,7 @@ export function cssPath(el: Element): string {
 
 export function buildAnchor(el: Element, at?: { x: number, y: number }, root?: string): Anchor {
   const rect = el.getBoundingClientRect()
-  const text = squash(el.textContent, 4000)
+  const text = squash(el.textContent, 2000) // only for finding it again (`findAnchor` reads 400); `label` is what an agent reads
   const section = el.closest('[data-section]')?.getAttribute('data-section') ?? undefined
   const source = resolveSource(el, root)?.source
   const scope = el.closest('[data-section]') ?? document.body
@@ -35,13 +36,19 @@ export function buildAnchor(el: Element, at?: { x: number, y: number }, root?: s
     source,
     testid: el.closest('[data-testid]')?.getAttribute('data-testid') ?? undefined,
     section,
-    label: squash(text, 120) || undefined,
+    label: spacedText(el, 200) || undefined,
     offset: repeats.indexOf(el),
     mark: `el:${cssPath(el)}`,
     exact: text || undefined,
     x: at && rect.width ? Math.min(1, Math.max(0, (at.x - rect.left) / rect.width)) : undefined,
     y: at && rect.height ? Math.min(1, Math.max(0, (at.y - rect.top) / rect.height)) : undefined,
     frame: `${innerWidth}x${innerHeight}`,
+    chain: chainOf(el, root) || undefined,
+    holds: holdsOf(el, root) || undefined,
+    tag: openTag(el),
+    box: boxOf(el),
+    gaps: gapsOf(el) || undefined,
+    styles: stylesOf(el) || undefined,
   }
 }
 

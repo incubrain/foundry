@@ -84,6 +84,7 @@
     "ufo": "^1.6.3",
     "ultrahtml": "^1.7.0",
     "unstorage": "^1.17.5",
+    "vite-plugin-vue-tracer": "^1.5.0",
     "yaml": "^2.9.0",
     "zod": "^4.6.6",
     "zod-to-json-schema": "^3.25.2"

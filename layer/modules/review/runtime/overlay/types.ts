@@ -21,6 +21,13 @@ export interface Anchor {
   prefix?: string
   suffix?: string
   frame?: string
+  /** What an agent is told about the element (source.ts, look.ts). */
+  chain?: string
+  holds?: string
+  tag?: string
+  box?: string
+  gaps?: string
+  styles?: string
 }
 
 export interface Row {
