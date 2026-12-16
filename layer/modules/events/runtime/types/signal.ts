@@ -58,6 +58,12 @@ export interface SignalVisitor {
    */
   subclass?: VisitorSubclass
   /**
+   * ISO 3166-1 alpha-2 country (`'IN'`) — stamped in `appendSignal()` from the
+   * header Cloudflare adds (see `server/utils/visitor-country.ts`). Unset when
+   * the country is unknown or the site is not behind Cloudflare.
+   */
+  country?: string
+  /**
    * `device` / `browser` / `os` — stamped server-side in `appendSignal()` from
    * the request User-Agent (see `server/utils/visitor-device.ts`). Family names
    * only (`'Chrome'`, `'iOS'`), never versions. Unset for crawlers, bare HTTP

@@ -3,6 +3,7 @@ import {
   MAX_LABEL,
   createClickEmitter,
   createOutboundEmitter,
+  createScrollTracker,
   createSectionTracker,
   labelOf,
   resolveClick,
@@ -404,5 +405,80 @@ describe('createOutboundEmitter', () => {
 
     expect(() => createOutboundEmitter(emit)(null)).not.toThrow()
     expect(emit).not.toHaveBeenCalled()
+  })
+})
+
+describe('createScrollTracker', () => {
+  const setup = () => {
+    const rows: Array<[string, number]> = []
+    const at = { bottom: 800, height: 4000 }
+    const tracker = createScrollTracker((page, depth) => rows.push([page, depth]), () => ({ ...at }))
+    const scrollTo = (bottom: number) => {
+      at.bottom = bottom
+      tracker.update()
+    }
+    return { rows, at, tracker, scrollTo }
+  }
+
+  it('reports the deepest point reached, not the last one', () => {
+    const { rows, tracker, scrollTo } = setup()
+    tracker.start('/pricing')
+    scrollTo(3000)
+    scrollTo(800)
+    tracker.leave()
+
+    expect(rows).toEqual([['/pricing', 75]])
+  })
+
+  it('reports again only when a later leave got deeper', () => {
+    const { rows, tracker, scrollTo } = setup()
+    tracker.start('/')
+    scrollTo(1000)
+    tracker.leave()
+    tracker.leave()
+    scrollTo(2000)
+    tracker.leave()
+
+    expect(rows).toEqual([['/', 25], ['/', 50]])
+  })
+
+  it('measures against the final height, so a page that grew is not overstated', () => {
+    const { rows, at, tracker, scrollTo } = setup()
+    at.height = 800
+    tracker.start('/')
+    scrollTo(800)
+    at.height = 8000
+    tracker.leave()
+
+    expect(rows).toEqual([['/', 10]])
+  })
+
+  it('caps at 100 when the page shrank or the browser overscrolled', () => {
+    const { rows, tracker, scrollTo } = setup()
+    tracker.start('/')
+    scrollTo(4300)
+    tracker.leave()
+
+    expect(rows).toEqual([['/', 100]])
+  })
+
+  it('reports nothing for a page that was never on screen', () => {
+    const { rows, tracker } = setup()
+    tracker.start('/')
+    tracker.leave()
+
+    expect(rows).toEqual([])
+  })
+
+  it('starts the next page from zero', () => {
+    const { rows, tracker, scrollTo } = setup()
+    tracker.start('/a')
+    scrollTo(4000)
+    tracker.leave()
+    tracker.start('/b')
+    scrollTo(800)
+    tracker.leave()
+
+    expect(rows).toEqual([['/a', 100], ['/b', 20]])
   })
 })

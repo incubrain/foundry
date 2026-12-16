@@ -3,6 +3,7 @@ import type { H3Event } from 'h3'
 import { consola } from 'consola'
 import type { SignalInput, SignalRow, SignalStoreMeta, SignalVisitor } from '../../runtime/types/signal'
 import { resolveSignalEnv } from './signal-env'
+import { COUNTRY_HEADER, readCountry } from './visitor-country'
 import { describeDevice } from './visitor-device'
 import { createSaltKeeper, hashVisitor } from './visitor-hash'
 import type { SaltKeeper } from './visitor-hash'
@@ -438,7 +439,7 @@ async function resolveVisitorHash(
 /**
  * The one choke point every capture path funnels through (ingest, webhook,
  * error hook, page_request middleware, mcp middleware) — so `site`, the
- * request-derived visitor fields (`hash`, `device`, `browser`, `os`) and the
+ * request-derived visitor fields (`hash`, `country`, `device`, `browser`, `os`) and the
  * `env: 'local'` debug marker are stamped exactly once, here, rather than at
  * each call site. Caller-supplied values for those visitor fields are never
  * trusted: they are replaced from the request, or dropped when there is none.
@@ -448,12 +449,14 @@ export async function appendSignal(input: SignalInput, event?: H3Event): Promise
   const { visitor: claimed, ...row } = withServerRowId(input)
   const env = row.env ?? resolveEnvMarker(event)
   const site = row.site || resolveSite(event)
-  const { hash: _h, device: _d, browser: _b, os: _o, ...visitor } = claimed ?? {}
+  const { hash: _h, country: _c, device: _d, browser: _b, os: _o, ...visitor } = claimed ?? {}
   const userAgent = event ? getHeader(event, 'user-agent') : undefined
   const hash = await resolveVisitorHash(site, userAgent, event)
+  const country = event ? readCountry(getHeader(event, COUNTRY_HEADER)) : undefined
   const stamped: SignalVisitor = {
     ...visitor,
     ...(hash ? { hash } : {}),
+    ...(country ? { country } : {}),
     ...describeDevice(userAgent),
   }
 

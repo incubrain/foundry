@@ -66,6 +66,7 @@ export function toSignalRow(payload: EventPayload): SignalInput {
     kind: 'event',
     name: payload.type,
     ...pageContext(),
+    ...(payload.page && { page: truncate(payload.page, SIGNAL_TEXT_MAX) }),
     data: {
       ...data,
       location: payload.location,

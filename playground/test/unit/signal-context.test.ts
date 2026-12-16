@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { pageContext } from '@incubrain/foundry/modules/events/runtime/utils/signal'
+import { pageContext, toSignalRow } from '@incubrain/foundry/modules/events/runtime/utils/signal'
 
 const visit = (url: string) => window.history.replaceState({}, '', url)
 
@@ -63,5 +63,20 @@ describe('pageContext: polaris_review binding', () => {
     visit('/deep/page?polaris_review=rev_1')
 
     expect(pageContext().page).toBe('/deep/page')
+  })
+})
+
+describe('toSignalRow: page', () => {
+  beforeEach(() => visit('/now'))
+
+  it('uses the current path by default', () => {
+    expect(toSignalRow({ id: '1', timestamp: 1, type: 'ui.page' }).page).toBe('/now')
+  })
+
+  it('keeps the page an event names, for a row sent after the route changed', () => {
+    const row = toSignalRow({ id: '1', timestamp: 1, type: 'ui.scroll', page: '/read', data: { depth: 60 } })
+
+    expect(row.page).toBe('/read')
+    expect(row.data).toMatchObject({ depth: 60 })
   })
 })

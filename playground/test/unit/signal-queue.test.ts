@@ -35,6 +35,25 @@ describe('useSignalQueue: delivery failures are retried once and counted', () =>
     vi.unstubAllGlobals()
   })
 
+  it('sends what is queued by beacon when the tab is hidden', async () => {
+    // The test app's own queue beacons too, so look at what was sent, not how often.
+    const sent: Blob[] = []
+    vi.stubGlobal('navigator', { ...navigator, sendBeacon: (_url: string, body: Blob) => sent.push(body) > 0 })
+    const bodies = async () => (await Promise.all(sent.map(body => body.text()))).join()
+    const visibility = vi.spyOn(document, 'visibilityState', 'get')
+    const { enqueue } = await load()
+    enqueue(row(1))
+
+    visibility.mockReturnValue('visible')
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(await bodies()).not.toContain('"e1"')
+
+    visibility.mockReturnValue('hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(await bodies()).toContain('"e1"')
+    visibility.mockRestore()
+  })
+
   it('requeues a batch once after a network error and sends it again', async () => {
     const { enqueue, flush } = await load()
     $fetch.mockRejectedValueOnce(httpError())
