@@ -37,7 +37,7 @@ useBlogSeo(initial.value, { path: livePath })
       :is="Live"
       v-if="Live"
       :initial="initial!"
-      :token="{ exp: String(route.query.exp ?? ''), sig: String(route.query.sig ?? '') }"
+      :token="{ pid: String(route.query.pid ?? ''), exp: String(route.query.exp ?? ''), sig: String(route.query.sig ?? '') }"
     />
     <BlogPostView
       v-else-if="initial"
