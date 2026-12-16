@@ -78,7 +78,7 @@
     "consola": "^3.4.2",
     "defu": "^6.1.6",
     "exsolve": "^1.2.0",
-    "nuxt-llms": "^0.2.0",
+    "nuxt-llms": "^0.3.2",
     "satori": "^0.63.2",
     "tailwindcss": "^4.3.5",
     "ufo": "^1.6.3",
