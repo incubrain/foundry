@@ -10,6 +10,7 @@ export const useEvents = () => {
       action: event.action,
       location: event.location,
       target: event.target,
+      page: event.page,
       timestamp: Date.now(),
       data: { ...event.data },
       error: event.error,

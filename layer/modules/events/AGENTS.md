@@ -22,7 +22,7 @@ layer/modules/events/
 │   ├── plugins/
 │   │   ├── events.client.ts          # Core plugin (hook infra + dev-only `debug` console echo)
 │   │   ├── errors.client.ts          # window.onerror / rejections / Vue / chunk / app errors → signals (deduped)
-│   │   └── identity.client.ts        # Always-on ui.click / ui.section / ui.page emitter
+│   │   └── identity.client.ts        # Always-on ui.click / ui.section / ui.page / ui.scroll emitter
 │   ├── providers/
 │   │   └── signal.ts                 # The only provider: events → signal queue
 │   ├── components/
@@ -147,6 +147,11 @@ reads the buffer's identity through `readSignalIdentity()`.
   bundled types, ~8 KB gzipped, server bundle only); `ua-parser-js` was rejected — v2 is AGPL,
   v1 ships no types. Crawlers, TVs and bare HTTP clients get none of the three:
   `visitor.class` already says what they are. Client-supplied values are dropped.
+- **Country:** `appendSignal()` stamps `visitor.country` (ISO 3166-1 alpha-2, `IN`) from the
+  `cf-ipcountry` header Cloudflare adds to every request it proxies
+  (`server/utils/visitor-country.ts`). No GeoIP database, no lookup of the IP, and nothing finer
+  than country: a city would single out one person on a quiet site. Absent when Cloudflare does not
+  know, on Tor, and on a site that is not behind Cloudflare. Client-supplied values are dropped.
 - **Local debugging against Polaris:** `env: 'local'` is stamped on every row by
   `appendSignal()` (`server/utils/signal-buffer.ts`) — the single choke point every
   capture path funnels through — whenever the server is running in dev mode
@@ -370,6 +375,7 @@ normal `events:track` pipeline, so each row already carries `page`, `ts`, `visit
 | `ui.section` | `{ section, visible }` |
 | `ui.page` | `{ from? }` — route change, and the first load |
 | `ui.outbound` | `{ host, kind: 'outbound' \| 'download', ext? }` |
+| `ui.scroll` | `{ depth }` — 0-100, the furthest point of the page that was on screen |
 | `booking_click` | `target` = `wa.me` / `tel` / booking host; `data: { channel: 'whatsapp' \| 'tel' \| 'url', source }` |
 
 **Content-free is a hard rule:** no pixel coordinates, no input values, no keystrokes. `target`
@@ -405,7 +411,16 @@ the navigation or download the click triggers; the existing `sendBeacon` flush o
 unloads, and a `target="_blank"` link or a download that never navigates just rides the
 normal debounced flush since the page stays open.
 
-#**`booking_click`** (product-validator-j9u.7) fires on a click on any wa.me /
+**`ui.scroll`** reports how far down a page the visitor got: one row per page view, sent when the
+route changes, the tab is hidden or the page unloads. `page` is the page that was *read*, which on a
+route change is no longer the current one. Coming back to a hidden tab and reading further sends a
+second, deeper row, so **take the max `depth` per `visitor.hash` + `page` + day, never the average of
+rows**. A page that fits on one screen reports 100. A view with no `ui.scroll` row is unknown, not
+zero: the visitor left within half a second, never looked at the tab, or the browser died (Safari
+also loses it when the tab is closed outright). `depth` is
+a share of the page, so it is not a pixel coordinate.
+
+**`booking_click`** (product-validator-j9u.7) fires on a click on any wa.me /
 api.whatsapp.com / `tel:` link, or a link marked `data-booking` (what `<BookingLink>` renders
 for its booking-page channel) — detection is by href, so a hand-written WhatsApp link in
 Markdown counts too (`runtime/utils/booking.ts`). `data.source` is the landing attribution,
@@ -483,7 +498,7 @@ events.
 | `http.not_found` | event | — | `signal-errors.ts` (thrown 404) |
 | `form_submitted` | event | — | `webhook.post.ts` |
 | `mcp_tool_called` | event | — | `layer/server/middleware/mcp-request.ts` |
-| `ui.click` `ui.section` `ui.page` `ui.outbound` | event | — | `identity.client.ts` |
+| `ui.click` `ui.section` `ui.page` `ui.outbound` `ui.scroll` | event | — | `identity.client.ts` |
 | `section_view` `offer_click` | event | — | layer components via `trackEvent` |
 | `form_error` | event | — | `useFormCapture` via `trackEvent` (`data.error`) |
 | `server_error` | log | error | `signal-errors.ts` (5xx / no status) |

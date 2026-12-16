@@ -83,10 +83,12 @@ server-side. All of it becomes one `SignalRow` envelope in a capped ring buffer,
 a consumer at `GET /api/_signals/export?since=<seq>&limit=<n≤2000>` behind a bearer token.
 Every row carries a server-derived `visitor.class` of `human`, `agent`, or `bot`, and a
 cookieless `visitor.hash` (daily-salted hash of site + IP + User-Agent; nothing stored on
-the device, raw IP never stored, salt deleted at UTC midnight). Nothing is pushed out — no webhook forwarders, no analytics vendors, no second destination.
+the device, raw IP never stored, salt deleted at UTC midnight). Behind Cloudflare it also carries
+`visitor.country`, a two-letter code and nothing finer. Nothing is pushed out — no webhook forwarders, no analytics vendors, no second destination.
 
-**Identity events.** Always on, for every visitor: `ui.click`, `ui.section`, and `ui.page`
-rows describing *which* authored thing was touched — never *what* was typed. No pixel
+**Identity events.** Always on, for every visitor: `ui.click`, `ui.section`, `ui.page`, and
+`ui.scroll` rows describing *which* authored thing was touched and how far down a page was read
+— never *what* was typed. No pixel
 coordinates, no input values, no keystrokes. Sections are identified by `data-section` (or a
 plain `<section id>`); `SectionWrapper` stamps it automatically. A `?polaris_review=<token>`
 query param rides along as the row's own `review` field for one page load only, letting an

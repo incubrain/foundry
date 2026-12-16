@@ -30,7 +30,7 @@ await setup({
 interface SignalRow {
   name: string
   page?: string
-  visitor?: { class?: string, subclass?: string }
+  visitor?: { class?: string, subclass?: string, country?: string }
   data?: Record<string, unknown>
   env?: string
 }
@@ -38,8 +38,8 @@ interface SignalRow {
 const testBase = () => useTestContext().url!
 
 /** A plain GET with a crawler UA — no JS, exactly what a bot does. */
-const crawl = (path: string, userAgent: string) =>
-  fetch(new URL(path, testBase()), { headers: { 'user-agent': userAgent } })
+const crawl = (path: string, userAgent: string, headers: Record<string, string> = {}) =>
+  fetch(new URL(path, testBase()), { headers: { 'user-agent': userAgent, ...headers } })
 
 async function exportRows(): Promise<SignalRow[]> {
   const res = await fetch(new URL('/api/_signals/export?limit=2000', testBase()), {
@@ -59,7 +59,7 @@ describe('server-side page capture (product-validator-m0f.3)', () => {
 
   beforeAll(async () => {
     // Pages a crawler would hit …
-    await crawl('/render-default', GPT_BOT)
+    await crawl('/render-default', GPT_BOT, { 'cf-ipcountry': 'IN' })
     await crawl('/render-hero', CHATGPT_USER)
     await crawl('/render-article', CLAUDE_SEARCH)
     // … an agent-native markdown fetch, which must ALSO produce a row
@@ -103,6 +103,25 @@ describe('server-side page capture (product-validator-m0f.3)', () => {
 
     expect(subclassFor('/render-hero')).toBe('live-user-fetch')
     expect(subclassFor('/render-article')).toBe('search')
+  })
+
+  it('stamps the country Cloudflare sends, and only that', async () => {
+    const countryFor = (page: string) =>
+      rows.find(r => r.name === 'page_request' && r.page === page)?.visitor?.country
+
+    expect(countryFor('/render-default')).toBe('IN')
+    expect(countryFor('/render-hero'), 'no header, so no country').toBeUndefined()
+
+    // A country the client claims in its own row is dropped for the header's.
+    const res = await fetch(new URL('/api/_signals/ingest', testBase()), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'user-agent': 'Mozilla/5.0', 'cf-ipcountry': 'XX' },
+      body: JSON.stringify({ rows: [{ kind: 'event', name: 'country_claim', visitor: { country: 'US' } }] }),
+    })
+    expect(res.status).toBe(200)
+    const claimed = (await exportRows()).find(r => r.name === 'country_claim')
+    expect(claimed).toBeDefined()
+    expect(claimed!.visitor?.country).toBeUndefined()
   })
 
   it('uses `page_request`, never `ui.page`, for the server-side row', () => {

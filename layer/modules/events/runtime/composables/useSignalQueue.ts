@@ -49,7 +49,8 @@ const takeDropNotices = (): { rows: SignalInput[], counts: Partial<Record<DropRe
 
 /**
  * Client-side batch queue for signal rows. Debounced POST during the session,
- * `sendBeacon` on pagehide so the last rows survive the unload.
+ * `sendBeacon` on pagehide so the last rows survive the unload — and when the tab
+ * is hidden, because a phone can kill a background tab without a pagehide.
  *
  * Delivery is best effort but never silent: a failed flush (network error or 5xx)
  * requeues its rows once; a 4xx drops them (retrying cannot help). Every row that
@@ -121,6 +122,9 @@ export const useSignalQueue = () => {
   if (import.meta.client && !listening) {
     listening = true
     useEventListener(window, 'pagehide', () => void flush(true))
+    useEventListener(document, 'visibilitychange', () => {
+      if (document.visibilityState === 'hidden') void flush(true)
+    })
   }
 
   const enqueue = (row: SignalInput) => {

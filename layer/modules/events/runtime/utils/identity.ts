@@ -10,6 +10,7 @@ import { truncate } from './signal'
  *   ui.click    data: { target, label?, section? }
  *   ui.section  data: { section, visible }
  *   ui.page     data: { from? }
+ *   ui.scroll   data: { depth }
  *
  * Hard rule: no pixel coordinates, no input values, no keystrokes. `target` is
  * built from authored attributes only and `label` never comes from a form field.
@@ -255,6 +256,58 @@ export const createSectionTracker = (
     stop: () => {
       for (const timer of timers.values()) clearTimeout(timer)
       timers.clear()
+    },
+  }
+}
+
+/**
+ * After a route change the new page is in place before its scroll position is
+ * reset, so a reading taken straight away would credit it with the old page's.
+ */
+export const SCROLL_SETTLE_MS = 500
+
+export interface ScrollReading {
+  /** Lowest document pixel on screen. */
+  bottom: number
+  /** Full document height. */
+  height: number
+}
+
+/**
+ * How far down a page a visitor got, as one 0-100 number per page view.
+ *
+ * `leave()` reports the deepest point that was on screen as a share of the page,
+ * and again only if a later leave (a tab hidden, shown, scrolled, hidden) got
+ * deeper — so a consumer takes the max. The furthest pixel is kept rather than
+ * the furthest percentage because pages grow while images load: the share is
+ * worked out against the height at the moment of leaving. A page that was never
+ * read (a tab opened in the background and closed) reports nothing.
+ */
+export const createScrollTracker = (
+  emit: (page: string, depth: number) => void,
+  read: () => ScrollReading,
+) => {
+  let page = ''
+  let bottom = 0
+  let sent = 0
+
+  return {
+    start: (path: string) => {
+      page = path
+      bottom = 0
+      sent = 0
+    },
+    update: () => {
+      bottom = Math.max(bottom, read().bottom)
+    },
+    leave: () => {
+      const { height } = read()
+      if (!page || !bottom || !height) return
+
+      const depth = Math.min(100, Math.round((bottom / height) * 100))
+      if (depth <= sent) return
+      sent = depth
+      emit(page, depth)
     },
   }
 }

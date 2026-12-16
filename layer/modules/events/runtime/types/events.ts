@@ -14,6 +14,7 @@ export type TrackedEvents
     | 'ui.section'
     | 'ui.page'
     | 'ui.outbound'
+    | 'ui.scroll'
     // A booking / WhatsApp / tel: handoff — see runtime/utils/booking.ts.
     | 'booking_click'
 
@@ -28,6 +29,8 @@ export interface BaseEventPayload {
   action?: string // Optional in new system?
   location?: string
   target?: string
+  /** Path the event belongs to, when that is no longer the current one. */
+  page?: string
 }
 
 /**
