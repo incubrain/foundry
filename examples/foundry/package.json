@@ -9,11 +9,11 @@
     "preview": "nuxt preview"
   },
   "dependencies": {
-    "@iconify-json/lucide": "^1.2.123",
-    "@iconify-json/simple-icons": "^1.2.93",
+    "@iconify-json/lucide": "^1.2.165",
+    "@iconify-json/simple-icons": "^1.2.106",
     "@incubrain/foundry": "workspace:^",
     "better-sqlite3": "^12.8.0",
-    "nuxt": "^4.5.2",
-    "nuxt-studio": "^1.7.0"
+    "nuxt": "^4.7.1",
+    "nuxt-studio": "^1.8.2"
   }
 }
