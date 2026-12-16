@@ -67,7 +67,7 @@
     "@nuxt/ui": "^4.13.1",
     "@nuxtjs/mcp-toolkit": "^0.24.6",
     "@nuxtjs/mdc": "^0.23.4",
-    "@nuxtjs/seo": "^5.3.12",
+    "@nuxtjs/seo": "^5.3.16",
     "@payloadcms/live-preview-vue": "3.95.0",
     "@resvg/resvg-js": "^2.6.2",
     "@unhead/vue": "^3.5.5",
