@@ -15,6 +15,7 @@
 ### Bug Fixes
 
 * **layer:** keep the server-rendered page, title and meta when a JS chunk is missing on first load, instead of swapping in "500 - Failed to fetch dynamically imported module"; Nuxt's automatic reload for crawlers is removed because it loops when sessionStorage is cleared (product-validator-g65)
+* **events:** a Vue error after first load no longer replaces the page with the full-screen error page; `vue_error` is now recorded from Nuxt's `vue:error` hook, so errors caught by `<NuxtErrorBoundary>` are recorded too (product-validator-yde)
 
 ### Changes
 

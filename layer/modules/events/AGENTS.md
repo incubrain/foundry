@@ -269,7 +269,8 @@ sends everything as back-to-back `sendBeacon` chunks of 50.
   handed back, not lost.
 
 **Client error rows** (`runtime/plugins/errors.client.ts`, `kind: 'log', severity: 'error'`,
-`data: { message ≤500, stack ≤1000 }`): `vue_error` (Vue `errorHandler`), `window_error`,
+`data: { message ≤500, stack ≤1000 }`): `vue_error` (Nuxt's `vue:error`
+hook; never wrap `vueApp.config.errorHandler`, see the comment there), `window_error`,
 `unhandled_rejection`, `chunk_error` (`app:chunkError` — a stale tab asking for a chunk the
 last deploy deleted; the page is about to reload, so this is the only trace), and `app_error`
 (`app:error`). All are deduped on `(name, message)` for 10 s so a render error looping every
