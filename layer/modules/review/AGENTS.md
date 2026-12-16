@@ -31,7 +31,8 @@ Dev only (`review.enabled: 'dev'`), operator only, no visitor signal — not par
 - End review is two steps (`useEnd`): the first click runs `POST logs/review` ("Reading the logs…", ≤150 s); findings
   (`note: 'logs:…'`, no anchor, a "from logs" chip) open the panel and arm the next click to send; none → it sends.
 
-- Source lines need the Vue tracer. DevTools adds it; Polaris's review mode turns DevTools off, so `index.ts` adds the same plugin.
+- Source lines need the Vue tracer. DevTools adds it; Polaris's review mode turns DevTools off, so `index.ts` adds the same plugin,
+  from the layer's own dependency (Nuxt 4.7 no longer installs DevTools, so it cannot be borrowed from there).
   Without it a comment names its file but no line.
 - The anchor's fields and lengths are Polaris's (`shared/notes/contract.ts`): a new key is dropped there until Polaris keeps it.
   No HTML, no siblings, no image (ruling 2026-12-16).

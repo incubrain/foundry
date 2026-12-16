@@ -1,7 +1,4 @@
-import { createRequire } from 'node:module'
-import { pathToFileURL } from 'node:url'
 import { addPlugin, addVitePlugin, createResolver, defineNuxtModule } from '@nuxt/kit'
-import type { Nuxt } from '@nuxt/schema'
 import { isLoopbackOrigin } from './origin'
 
 /** Polaris site review — click an element on the dev site, say what's wrong, the thread lands in Polaris. */
@@ -12,25 +9,7 @@ export interface ReviewOptions {
   origin: string
 }
 
-/**
- * The tracer that gives each element its `file:line` (overlay/source.ts). Nuxt DevTools adds it, and Polaris's review mode turns
- * DevTools off for a faster boot — so the review adds the same plugin itself, found through the DevTools package nuxt already
- * installs. Never throws: without it a comment still names its file, only not the line.
- */
-async function addTracer(nuxt: Nuxt) {
-  try {
-    const from = (base: string, id: string) => createRequire(base).resolve(id)
-    const site = createRequire(`${nuxt.options.rootDir}/package.json`)
-    const devtools = from(from(site.resolve('nuxt/package.json'), '@nuxt/devtools/package.json'), '@nuxt/devtools/package.json')
-    const entry = from(devtools, 'vite-plugin-vue-tracer')
-    const { VueTracer } = await import(pathToFileURL(entry).href) as typeof import('vite-plugin-vue-tracer')
-    const plugin = VueTracer()
-    if (plugin) addVitePlugin(plugin, { server: false })
-  }
-  catch (error) {
-    console.warn(`[review] no source lines: the Vue tracer could not be added (${(error as Error).message.split('\n')[0]})`)
-  }
-}
+const isOff = (devtools: unknown) => devtools === false || (devtools as { enabled?: boolean } | undefined)?.enabled === false
 
 export default defineNuxtModule<ReviewOptions>({
   meta: { name: 'review', configKey: 'review' },
@@ -43,8 +22,13 @@ export default defineNuxtModule<ReviewOptions>({
     }
     nuxt.options.runtimeConfig.public.review = { origin: options.origin, root: nuxt.options.dev ? nuxt.options.rootDir : '' }
     const { resolve } = createResolver(import.meta.url)
-    const devtools = nuxt.options.devtools as boolean | { enabled?: boolean } | undefined
-    if (nuxt.options.dev && (typeof devtools === 'object' ? devtools.enabled === false : devtools === false)) await addTracer(nuxt)
+    // DevTools adds the tracer that gives each element its `file:line` (overlay/source.ts). Polaris's review mode turns DevTools
+    // off for a faster boot, so add the same plugin here. Our own dependency: Nuxt 4.7 no longer installs DevTools.
+    if (nuxt.options.dev && isOff(nuxt.options.devtools)) {
+      const { VueTracer } = await import('vite-plugin-vue-tracer')
+      const tracer = VueTracer()
+      if (tracer) addVitePlugin(tracer, { server: false })
+    }
     // Framed by Polaris (a loopback parent) only: console, uncaught errors and Ctrl+` go to it. No token needed.
     addPlugin({ src: resolve('./runtime/console.client'), mode: 'client' })
     // The gate is the only other review code every page load runs; the overlay is a lazy chunk behind it.
