@@ -39,7 +39,8 @@ useSeoMeta({
 // identity and the site kind's type set, mapped from config/site.yml.
 useOrganizationSchema(site.value?.business, site.value?.socials, site.value?.kind)
 // BreadcrumbList for every route, from @nuxtjs/seo — no custom path walker.
-useBreadcrumbItems({ schemaOrg: true })
+// The module only names the first item when `/` is the site's own index.vue, not a content page.
+useBreadcrumbItems({ schemaOrg: true, overrides: [{ label: 'Home' }] })
 
 /* -------------------------------------------------------------------------- */
 /*                              GLOBAL PROVIDES                                */
