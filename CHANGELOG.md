@@ -38,18 +38,24 @@
 
 ### Upgrading
 
-Every site that enables the blog (`foundry.blog.enabled`) has to move its posts first. A site without the blog changes nothing.
+Every site that enables the blog (`foundry.blog.enabled`) has to move its posts first. A site without the blog changes nothing for this. The build does not fail for a site that has not moved: its posts stop being served and leave the sitemap and llms.txt. Foundry's own blog pages and RSS feed then answer 500 and name `NUXT_PAYLOAD_URL`; a site's own post page that turns every error into a 404 hides the cause.
 
+* **Nuxt:** this release expects Nuxt ^4.5, which moves to unhead 3. Remove any `unhead` or `@unhead/vue` override from `package.json` in the same change, or the build stops at `Package subpath './stream/iife' is not defined`.
+* **From 0.9.0:** `hero` has been opt-in since 0.10.0. A content page that relied on the automatic heading needs `hero: true` in its front matter, or it has no `<h1>`.
 * **New site:** set `foundry: { blog: { enabled: true } }`. Ask a super-admin for a CMS tenant and keys, then set `NUXT_PAYLOAD_URL`, `NUXT_PAYLOAD_TENANT`, `NUXT_PAYLOAD_API_KEY` (the tenant reader key) and `NUXT_REVALIDATE_SECRET` (the tenant secret). On the tenant, set previewUrl to `<site>/preview` and revalidateUrl to `<site>/api/cms/revalidate`. To write from an agent, set `FOUNDRY_CMS_KEY` (agent key for drafts, publisher key to publish).
 * **drewmacgibbon.com** (0.11.0, blog on Payload through its own layer):
-  1. In `layers/payload/`, delete `modules/foundry-blog-source.ts`, `server/blog/posts.ts`, `server/cms-llms.ts`, `app/pages/preview/posts/[slug].vue` and `server/api/cms/{preview,live,revalidate}.*`. Foundry now serves all of them; the env names are unchanged.
+  1. In `layers/payload/`, delete `modules/foundry-blog-source.ts`, `server/blog/posts.ts`, `server/cms-llms.ts`, `app/pages/preview/posts/[slug].vue` and `server/api/cms/{preview,live,revalidate}.*`. Foundry now serves all of them; the env names are unchanged. `server/utils/cms-html.ts` and the `ultrahtml` and `@payloadcms/live-preview-vue` dependencies then have no user left. Delete the revalidate route in the same change as the upgrade: Foundry's answers first, and clears the `thoughts` cache too.
   2. Keep the thoughts reader and the `server/utils/cms*.ts` it uses, plus the `image.domains` and `optimizeDeps` lines in `layers/payload/nuxt.config.ts`. Fix that file's header comment, which names the deleted override.
   3. In `layers/payload/nuxt.config.ts`, remove the hard-coded fallback CMS URL so `runtimeConfig.payload.url` comes only from `NUXT_PAYLOAD_URL`. With the fallback in place, a missing variable reads posts from a stale host instead of failing with an error that names the variable.
   4. In `content.config.ts`, remove the `blog` collection and its `baseBlogSchema` import, then delete `content/blog/*.md`.
   5. Leave `foundry.content.preview` at `/preview`, which matches the tenant previewUrl.
-  Checked 8 Dec 2026: with these steps the site builds on this release with no other change; `/` and `/thoughts` answer 200.
+  Checked 16 Dec 2026 against a local CMS, in dev and as a production build: posts, thoughts, drafts, signed and live preview, the publish hook, the sitemap, RSS and llms.txt.
 * **Atharva** (journal = blog with 7 Markdown posts): stay on 0.11.x. First import the posts into a Payload tenant. `site-diary-floating-stair-1401.md` uses `::journal-excerpt` and `::journal-pair`, which the converter refuses; rewrite those two blocks first. Then upgrade and set the env above.
-* **astronera-website, udmal** (0.9.0, own `layers/payload`, blog off): nothing breaks on upgrade (udmal `feat/site` built and served `/`, `/sitemap.xml`, `/llms.txt` on this release, 8 Dec 2026). If either turns the Foundry blog on, its own `/api/cms/revalidate` and preview routes collide with Foundry's. Remove its copies and move to the content source.
+* **astronera-website** (0.9.0, own `layers/payload`, blog off): add `hero: true` to `content/pages/team.md`. `app/plugins/keep-ssr-html.client.ts` can go, since the layer now does both of its jobs. Checked 16 Dec 2026 on Nuxt 4.7.1.
+* **incubrain-website** (0.9.0, blog off): remove the `unhead` and `@unhead/vue` overrides. Checked 16 Dec 2026 on Nuxt 4.7.1.
+* **A site on 0.11.0 with the blog off:** the version bump is the only change. Checked 16 Dec 2026 on one site.
+* **udmal** (0.9.0, own `layers/payload`, blog off): nothing breaks on upgrade (`feat/site` built and served `/`, `/sitemap.xml`, `/llms.txt` on this release, 8 Dec 2026).
+* **astronera-website, udmal:** if either turns the Foundry blog on, its own `/api/cms/revalidate` and preview routes collide with Foundry's. Remove its copies and move to the content source.
 * **Tests and local work without a CMS:** set `foundry: { content: { source: 'fixture' } }` and add a `content.fixture.json` (see `layer/modules/content-source/README.md`).
 * **Pages:** nothing to do yet. The Markdown pages collection stays. Turn on `foundry.content.pages` only once a site's sections have CMS forms (product-validator-0bj.12).
 
