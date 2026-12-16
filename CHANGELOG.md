@@ -1,5 +1,46 @@
 # Changelog
 
+## [0.12.0](https://github.com/incubrain/foundry/compare/v0.11.0...v0.12.0) (2026-12-16)
+
+### Features
+
+* **blog:** foundry-blog status verb; get falls back to status, list refuses on a writer without it (product-validator-0bj.1) ([4768420](https://github.com/incubrain/foundry/commit/4768420bf4f8ca7abb65b0fee6abfcd696392b3a))
+* **blog:** foundry-blog writes through the content source's writer; drop the git store (product-validator-0bj.1, product-validator-0bj.2, product-validator-0bj.3) ([7d9347d](https://github.com/incubrain/foundry/commit/7d9347d192394c02183a4b346a795a5acb74914e))
+* **blog:** posts emit Article + author Person JSON-LD, preview and live alike (product-validator-0bj.13) ([50287e8](https://github.com/incubrain/foundry/commit/50287e80a845fee232c822261f704a8d28a13390))
+* **blog:** preview head equals the live head, share card for coverless posts; docs for the source model (product-validator-0bj.7, product-validator-0bj.3) ([a78e5e4](https://github.com/incubrain/foundry/commit/a78e5e46a69bc633da058d3fcf675039e8bfa4ab))
+* **blog:** read posts from the content source; fixture source, secret preview page, live head (product-validator-2su.17, product-validator-0bj.7) ([ff590c8](https://github.com/incubrain/foundry/commit/ff590c8ea45acd66845500e7c6b2ba11158fe43b))
+* **blog:** upsert input carries the CMS writer limits; MCP help names them (product-validator-0bj.1) ([3a8c729](https://github.com/incubrain/foundry/commit/3a8c7293e0c837866659a2669a73017d43dd8f73))
+* **content-source:** Payload as the built-in source, lifted from drewmacgibbon.com (product-validator-2su.18) ([52dc9da](https://github.com/incubrain/foundry/commit/52dc9da04dbeebe589eda8d4a50b9eb44f75329d))
+* **content-source:** payload source writer for foundry-blog (product-validator-0bj.1, 0bj.2) ([73d76fd](https://github.com/incubrain/foundry/commit/73d76fdb88b32ba9c76bc83b29a5ac0490fea4f0))
+* **content-source:** payload writer list/get, https-only key (product-validator-0bj.1) ([6e709e7](https://github.com/incubrain/foundry/commit/6e709e74644f9d48b74aee98e38839cd9f6856fb))
+* **content-source:** source seam, types and the shared HTML converter (product-validator-2su.17) ([a0daa0d](https://github.com/incubrain/foundry/commit/a0daa0dec21955ceead9c35f6e5d55e1f4333183))
+* **content:** search, navigation, raw .md, llms.txt, sitemap and page MCP tools include source pages (product-validator-0bj.5) ([c78ca5b](https://github.com/incubrain/foundry/commit/c78ca5b249155c5002b1fef9e76dd5fa05f4c83b))
+* **content:** serve pages from the content source behind foundry.content.pages (product-validator-0bj.4) ([d0f08b8](https://github.com/incubrain/foundry/commit/d0f08b87424f2c6f622fdeaed015bbf8b8d71535))
+* **discovery:** core schema graph, booking signal, referral class, sitemap lastmod, launch check (product-validator-2z0) ([2bad0b6](https://github.com/incubrain/foundry/commit/2bad0b6bb05a346eae5978d6b3b7e06f7dae9c08))
+* **events:** record visitor country and scroll depth (product-validator-ev2.12) ([07df382](https://github.com/incubrain/foundry/commit/07df382d14658a131b42489efcd5d02592781562))
+* **review:** blocked sitting — pill says it waits on a Polaris decision, End review off (product-validator-oc3.1) ([5dd7e6a](https://github.com/incubrain/foundry/commit/5dd7e6a78322b5ae9ebb53ef72b20630cc5044a4))
+* **review:** forward the framed site's console to Polaris's drawer (product-validator-oc3.1) ([385dbc9](https://github.com/incubrain/foundry/commit/385dbc98ae6cb43b481b579bd7ce1906fd2d41e1))
+* **review:** live words while you talk; tap Space to start and stop (product-validator-oc3.1) ([36203cf](https://github.com/incubrain/foundry/commit/36203cf96e9dd68235c6b6d14cffdbb2f9c0d7c7))
+* **review:** log watcher — capture, two-step End, from-logs chip (product-validator-oc3.1) ([7743b5e](https://github.com/incubrain/foundry/commit/7743b5e02c1c3a36c28018bec727926dbcf32a57))
+* **review:** overlay v2 — right slideover, Polaris mic, document-coordinate pins, End closes the loop (product-validator-oc3.1) ([1bdb732](https://github.com/incubrain/foundry/commit/1bdb732a7f1fd7a81a1a0055cdb9da075bce773b))
+* **review:** send lean element context and styles; keep source lines with DevTools off (product-validator-oc3.1) ([a1253f1](https://github.com/incubrain/foundry/commit/a1253f1af40a4ce78075ce667ad5529a04d78b03))
+* **review:** token-gated site review overlay (pick, talk, pins, end, verify) ([7ea5685](https://github.com/incubrain/foundry/commit/7ea56850c2fd3ef710feac2b99d926003dbfa52b))
+
+### Bug Fixes
+
+* **blog:** a failing source shows an error page, not an empty list or a 404; CHANGELOG steps from the consumer builds ([a596e8a](https://github.com/incubrain/foundry/commit/a596e8a96e8a5b607e7594507c39e4c474cf3e72))
+* **blog:** baseVersion is the writer's opaque version string, not a number (product-validator-0bj.1) ([31573be](https://github.com/incubrain/foundry/commit/31573be4f03707523c90bd59f63522e869e9022d))
+* **blog:** foundry-blog list unwraps the payload writer's { ok, tenant, posts } envelope (product-validator-0bj.1) ([d3ecd47](https://github.com/incubrain/foundry/commit/d3ecd47b7023fb69389a8712197ab2719e88ff65))
+* **content-source:** allowlist CMS block components and props, sanitise rich-text HTML, survive source outages in discovery (review) ([60ce461](https://github.com/incubrain/foundry/commit/60ce461ebcad80864f5754b3d866558ffc63924a))
+* **content-source:** live preview reads the post its token names (product-validator-2su.18) ([0116b52](https://github.com/incubrain/foundry/commit/0116b524405e16d7b1ade421e9f879a6264fc230))
+* **content-source:** the publish hook clears cached reads of any collection (product-validator-0bj.2) ([2381d72](https://github.com/incubrain/foundry/commit/2381d72ad312a08cb1d2b63cf7961e999c7f0270))
+* **deps:** keep Nuxt UI on 4.12 and declare h3, so sites build on the update (product-validator-xdo) ([70cd346](https://github.com/incubrain/foundry/commit/70cd3466f57985d51b3c1a76bba97e39a535d0ff))
+* **events:** keep the page when a Vue error is thrown after first load (product-validator-yde) ([a238e38](https://github.com/incubrain/foundry/commit/a238e38b4af98d8e674d1a6a2e4e3fd2488484c4))
+* **layer:** keep the server-rendered page when a JS chunk is missing on first load (product-validator-g65) ([0a63bff](https://github.com/incubrain/foundry/commit/0a63bffcf0d7f23338ccbcb43f744390f1f43c6a))
+* **layer:** require Nuxt 4.5+ so production keeps useSeoMeta meta (product-validator-2q0) ([e7c45aa](https://github.com/incubrain/foundry/commit/e7c45aae2eb014ff540b5c26bbcc6a7c22a61516))
+* **review:** take the Vue tracer from the layer, not through Nuxt DevTools (product-validator-oc3.1) ([b0cde46](https://github.com/incubrain/foundry/commit/b0cde46b64edfc576995fa219cacd69e3e2d550b))
+* **seo:** name the first breadcrumb when the home page is a content page (product-validator-xdo) ([21db9da](https://github.com/incubrain/foundry/commit/21db9dab57a49b7c775be8aa4daf7877cd7f3a76))
+
 ## [0.11.0](https://github.com/incubrain/foundry/compare/v0.10.0...v0.11.0) (2026-11-06)
 
 ### Features
