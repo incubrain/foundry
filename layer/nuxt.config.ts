@@ -35,6 +35,15 @@ export default defineNuxtConfig({
         dir: join(nuxt.options.srcDir, 'assets/icons'),
       })
     },
+    () => {
+      // Nuxt reloads the page for a crawler when a JS chunk is missing on first load.
+      // Its only brake is sessionStorage, which Googlebot clears between loads, so a
+      // page cached from before a deploy reloads without end. The guard in
+      // app/plugins/keep-server-page.client.ts keeps the server's page instead.
+      useNuxt().hook('app:resolve', (app) => {
+        app.plugins = app.plugins.filter(plugin => !plugin.src.includes('chunk-reload-crawler'))
+      })
+    },
     '@nuxt/ui',
     '@nuxtjs/seo',
     '@nuxt/content',
