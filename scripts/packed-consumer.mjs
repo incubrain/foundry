@@ -91,7 +91,8 @@ step('install locked consumer', 'pnpm', ['install', '--prefer-offline'], locked,
 step('nuxt prepare, site locks an older @nuxt/content', 'pnpm', ['exec', 'nuxt', 'prepare'], locked, 'locked-prepare.log')
 
 // 3. A blog consumer shaped like drewmacgibbon.com (extends the layer, blog on, hoisted install),
-// with its posts in the fixture source, so the check needs no CMS.
+// with its posts in the fixture source, so the check needs no CMS. Its Google font with fixed
+// weights is what @nuxt/fonts 1 with nuxt-og-image 6 cannot build (product-validator-xdo).
 const site = join(work, 'consumer')
 const posts = Object.entries(POSTS).map(([kind, post]) => {
   const marker = `PACKED-${kind.toUpperCase()}`
@@ -100,7 +101,7 @@ const posts = Object.entries(POSTS).map(([kind, post]) => {
 writeConsumer(site, {
   'package.json': consumerPackage('foundry-packed-consumer'),
   '.npmrc': 'shamefully-hoist=true\n',
-  'nuxt.config.ts': `export default defineNuxtConfig({\n  extends: ['@incubrain/foundry'],\n  foundry: { blog: { enabled: true }, content: { source: 'fixture' } },\n})\n`,
+  'nuxt.config.ts': `export default defineNuxtConfig({\n  extends: ['@incubrain/foundry'],\n  foundry: { blog: { enabled: true }, content: { source: 'fixture' } },\n  fonts: { families: [{ name: 'EB Garamond', provider: 'google', weights: [400, 500], global: true }] },\n})\n`,
   'content.fixture.json': JSON.stringify({ posts }, null, 2),
   'content/pages/index.md': '---\ntitle: Packed consumer\n---\n\nPacked consumer home.\n',
 })
@@ -134,6 +135,7 @@ const read = async (name) => {
 }
 const txt = await read('llms.txt')
 const full = await read('llms-full.txt')
+const home = await read('')
 server.kill()
 const rec = new Recorder()
 const check = (id, name, ok, expected, actual) => rec.add(id, name, ok ? 'pass' : 'fail', expected, actual)
@@ -156,6 +158,10 @@ if (full !== null) {
   const blank = full.match(/^\s*\n\n|\n\n[ \t]*\n\n|\n\n\s*$/)
   check('full-chunks', 'llms-full.txt has no empty chunk', !blank, 'no blank chunk', blank ? `blank run at offset ${blank.index}: ${JSON.stringify(full.slice(Math.max(0, blank.index - 20), blank.index + blank[0].length + 20))}` : 'none')
 }
+// Here `/` is a content page. A site with its own index.vue, like the playground, gets the name free.
+const schema = [...(home ?? '').matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/g)].flatMap(m => JSON.parse(m[1])['@graph'] ?? [])
+const crumbs = schema.find(node => [node['@type']].flat().includes('BreadcrumbList'))?.itemListElement ?? []
+check('crumb-home', 'the first breadcrumb of a content home page has a name', crumbs[0]?.name === 'Home', 'Home', JSON.stringify(crumbs[0] ?? null))
 
 for (const c of rec.checks) {
   console.log(`${c.status === 'pass' ? 'ok   ' : 'FAIL '} ${c.name}${c.status === 'pass' ? '' : `\n      expected ${c.expected}\n      actual   ${c.actual}`}`)
