@@ -4,6 +4,9 @@
 
 ### Pre-release checklist
 
+Use Node 24: release-it 21 needs Node 22.22.2+, 24.15+ or 26. Reinstall after switching Node, so
+`better-sqlite3` matches it.
+
 ```bash
 pnpm verify                  # lint + typecheck
 pnpm test                    # all tests pass
