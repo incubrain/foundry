@@ -1,9 +1,11 @@
-import { useDebounceFn, useEventListener } from '@vueuse/core'
+import { useDebounceFn, useEventListener, useThrottleFn, useTimeoutFn } from '@vueuse/core'
 import { useEvents } from '../composables/useEvents'
 import {
+  SCROLL_SETTLE_MS,
   SECTION_SELECTOR,
   createClickEmitter,
   createOutboundEmitter,
+  createScrollTracker,
   createSectionTracker,
 } from '../utils/identity'
 import { createBookingEmitter } from '../utils/booking'
@@ -12,10 +14,11 @@ import { createBookingEmitter } from '../utils/booking'
 const SECTION_THRESHOLD = 0.25
 /** Sections rendered after navigation settle within this window. */
 const RESCAN_DEBOUNCE_MS = 300
+const SCROLL_THROTTLE_MS = 100
 
 /**
  * Always-on identity events for every visitor: `ui.click`, `ui.section`,
- * `ui.page`. Content-free by construction — see `runtime/utils/identity.ts` for
+ * `ui.page`, `ui.scroll`. Content-free by construction — see `runtime/utils/identity.ts` for
  * the rules and the section-id convention.
  *
  * No bot filtering here on purpose: `visitor.class` is stamped server-side from
@@ -116,6 +119,41 @@ export default defineNuxtPlugin({
       })
     }
 
+    // === ui.scroll ===
+    // One row per page view, sent on the way out: `depth` is the furthest point
+    // of the page that was on screen, 0-100.
+    const scroll = createScrollTracker(
+      (path, depth) => emit({ type: 'ui.scroll', page: path, data: { depth } }),
+      () => ({
+        bottom: window.scrollY + window.innerHeight,
+        height: document.documentElement.scrollHeight,
+      }),
+    )
+    const readScroll = () => {
+      if (document.visibilityState === 'visible') scroll.update()
+    }
+    const { start: settleScroll, isPending: scrollSettling } = useTimeoutFn(
+      readScroll,
+      SCROLL_SETTLE_MS,
+      { immediate: false },
+    )
+
+    useEventListener(window, 'scroll', useThrottleFn(() => {
+      if (!scrollSettling.value) readScroll()
+    }, SCROLL_THROTTLE_MS, true), { passive: true })
+
+    // `capture` runs these ahead of the queue's own flush on the same two
+    // events, so the row makes it into the last beacon.
+    useEventListener(window, 'pagehide', scroll.leave, { capture: true })
+    useEventListener(document, 'visibilitychange', () => {
+      if (document.visibilityState === 'hidden') scroll.leave()
+      else readScroll()
+    }, { capture: true })
+    // Before the route changes, while the page that was read is still the document.
+    useRouter().beforeEach((to, from) => {
+      if (to.path !== from.path) scroll.leave()
+    })
+
     // === ui.page ===
     // Nothing else in the pipeline marks a navigation, so route changes get their
     // own row. Also fires on first load, so a `?polaris_review=` visit produces a
@@ -127,6 +165,8 @@ export default defineNuxtPlugin({
       const from = previous
       previous = path
       emit({ type: 'ui.page', data: { from } })
+      scroll.start(path)
+      settleScroll()
     }
 
     nuxtApp.hook('app:mounted', page)
