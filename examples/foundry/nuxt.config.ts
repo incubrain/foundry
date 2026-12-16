@@ -61,11 +61,8 @@ export default defineNuxtConfig({
         contentCollection: 'pages',
         contentFilters: [{ field: 'path', operator: '=', value: '/' }],
       },
-      {
-        title: 'Blog',
-        description: 'Posts that are live now. Drafts and scheduled posts are not listed.',
-        contentCollection: 'blog',
-      },
+      // No Blog section here: the layer's blog module adds one with the live posts. Naming the
+      // removed `blog` collection makes /llms.txt answer 404.
     ],
 
     notes: [
