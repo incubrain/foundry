@@ -17,6 +17,8 @@ export const useSearch = async () => {
   const { data: searchFiles } = useLazyAsyncData(
     'search_files',
     async () => {
+      const fromSource = await fetchSourcePages()
+      const held = new Set(fromSource.map(page => page.path))
       const sections = await Promise.all(
         searchableCollections.map((collection: string) =>
           queryCollectionSearchSections(collection as keyof PageCollections)
@@ -25,7 +27,12 @@ export const useSearch = async () => {
         ),
       )
 
-      return sections.flat()
+      // A source page replaces the Markdown page at its path; its sections are `path#heading`.
+      const local = sections.flat().filter(section => !held.has(String(section.id).split('#')[0]!))
+      return [
+        ...local,
+        ...fromSource.map(page => ({ id: page.path, title: page.title, titles: [] as string[], level: 1, content: page.description ?? '' })),
+      ]
     },
     { server: false },
   )

@@ -2,6 +2,7 @@ import type { H3Event } from 'h3'
 import { createError, defineEventHandler, getRequestHeader, setResponseHeader } from 'h3'
 import { queryCollection } from '@nuxt/content/server'
 import type { Collections } from '@nuxt/content'
+import { findSourcePage, sourcePagesOn, sourcePageMarkdown } from '../../../content-source/server/utils/pages'
 import {
   CONTENT_ASSET_BASE,
   CONTENT_PAGES_DIR,
@@ -66,6 +67,13 @@ export default defineEventHandler(async (event) => {
  * than the original file.
  */
 async function readContentSource(event: H3Event, contentPath: string): Promise<string | null> {
+  // `foundry.content.pages`: a page the content source holds wins over the Markdown file.
+  // A source that is down falls through to the Markdown pages.
+  if (sourcePagesOn(event)) {
+    const doc = await findSourcePage(event, contentPath).catch(() => null)
+    if (doc) return sourcePageMarkdown(doc)
+  }
+
   const document = await queryCollection(event, 'pages' as keyof Collections)
     .path(contentPath)
     .select('path' as 'id')

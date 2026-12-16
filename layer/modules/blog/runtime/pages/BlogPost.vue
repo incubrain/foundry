@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import type { BlogRuntimeConfig } from '../types'
-import { useBlogCopy, useBlogPost } from '../composables/useBlogPosts'
+import { useBlogPost } from '../composables/useBlogPosts'
 import { useBlogSeo } from '../composables/useBlogSeo'
-import BlogPostHeader from '../components/BlogPostHeader.vue'
+import BlogPostView from '../components/BlogPostView.vue'
+import BlogShareCard from '../components/BlogShareCard.vue'
 
-const { prefix, readTime, postImage, readingWidth, typography } = useRuntimeConfig().public.foundryBlog as BlogRuntimeConfig
-const [{ data: post, error }, { data: copy }] = await Promise.all([useBlogPost(String(useRoute().params.slug)), useBlogCopy()])
+const { data: post, error } = await useBlogPost(String(useRoute().params.slug))
 
-// Missing, draft and scheduled all look the same from outside: a plain 404.
+// Missing, draft and scheduled all look the same from outside: a plain 404. A source
+// that fails keeps its 5xx, so an outage never reads as a deleted post.
+const status = error.value?.statusCode ?? 404
+if (status >= 500) throw createError({ statusCode: status, statusMessage: 'The blog is unavailable', fatal: true })
 if (error.value || !post.value) {
   throw createError({ statusCode: 404, statusMessage: 'Post not found', fatal: true })
 }
@@ -15,33 +17,11 @@ useBlogSeo(post.value)
 </script>
 
 <template>
-  <div
-    v-if="post"
-    data-foundry-blog="post"
-  >
-    <BlogPostHeader
+  <div v-if="post">
+    <BlogPostView :post="post" />
+    <BlogShareCard
+      v-if="!post.image"
       :post="post"
-      :copy="copy"
-      :prefix="prefix"
-      :read-time="readTime"
     />
-    <NuxtImg
-      v-if="postImage && post.image"
-      :src="post.image.src"
-      :alt="post.image.alt"
-      class="mx-auto aspect-video w-full max-w-260 rounded-xl object-cover"
-    />
-    <UPageBody
-      class="mx-auto"
-      :class="{ 'max-w-3xl': !readingWidth }"
-      :style="readingWidth ? { maxWidth: readingWidth } : undefined"
-    >
-      <ContentRenderer
-        :value="post"
-        class="prose prose-lg max-w-none"
-        :class="{ 'foundry-reading': typography }"
-      />
-    </UPageBody>
-    <BlogPostAfter :post="post" />
   </div>
 </template>

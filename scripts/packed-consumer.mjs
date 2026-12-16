@@ -1,18 +1,19 @@
 #!/usr/bin/env node
 // Packed-consumer check: builds what an npm install of the layer actually ships.
 //
-//   pnpm smoke:packed [--keep] [--dir=<path>]
+//   pnpm smoke:packed [--keep] [--dir=<path>] [--nuxt=<version>]
 //
 // Packs layer/, installs the tarball into a throwaway consumer outside the workspace (a live,
-// a draft and a scheduled post), runs `nuxt build`, and checks the prerendered /llms.txt and
-// /llms-full.txt. Installed from a tarball, Nitro registers the layer's plugins in a different
+// a draft and a scheduled post in the fixture content source), runs `nuxt build`, starts the
+// built server and checks the /llms.txt and /llms-full.txt it answers. Installed from a tarball, Nitro registers the layer's plugins in a different
 // order than in the workspace (product-validator-m0s.45), so the workspace tests cannot see this.
 // First prepares a second consumer that locks an older @nuxt/content (product-validator-m0s.47).
 // Setup steps stop at the first failure; every output check is then reported with expected vs
 // actual. Exit 1 on any fail. A temp work dir is removed on success unless --keep; a --dir is kept.
 
-import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { spawn, spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, openSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -28,9 +29,9 @@ if (!relative(root, work).startsWith('..')) {
 }
 
 const POSTS = {
-  live: { slug: 'packed-live', front: 'publishAt: "2026-01-01T00:00:00Z"' },
-  draft: { slug: 'packed-draft', front: 'publishAt: "2026-01-01T00:00:00Z"\ndraft: true' },
-  scheduled: { slug: 'packed-scheduled', front: 'publishAt: "2099-01-01T00:00:00Z"' },
+  live: { slug: 'packed-live', publishAt: '2026-01-01T00:00:00Z' },
+  draft: { slug: 'packed-draft', publishAt: '2026-01-01T00:00:00Z', draft: true },
+  scheduled: { slug: 'packed-scheduled', publishAt: '2099-01-01T00:00:00Z' },
 }
 
 function step(name, cmd, args, cwd, log) {
@@ -58,13 +59,16 @@ if (!tarball) {
   process.exit(1)
 }
 
+// What a new site gets. Not the workspace's pinned Nuxt: without this repo's lockfile, 4.5.2 and
+// 4.6.4 resolve a newer rolldown that fails their build (seen 16 Dec 2026, unrelated to the layer).
+const nuxtVersion = typeof flags.nuxt === 'string' ? flags.nuxt : 'latest'
 const consumerPackage = (name, extraDependencies = {}) => JSON.stringify({
   name,
   private: true,
   type: 'module',
   dependencies: {
     '@incubrain/foundry': `file:${join(packDir, tarball)}`,
-    'nuxt': JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).dependencies.nuxt,
+    'nuxt': nuxtVersion,
     ...extraDependencies,
   },
 }, null, 2)
@@ -86,49 +90,58 @@ writeConsumer(locked, {
 step('install locked consumer', 'pnpm', ['install', '--prefer-offline'], locked, 'locked-install.log')
 step('nuxt prepare, site locks an older @nuxt/content', 'pnpm', ['exec', 'nuxt', 'prepare'], locked, 'locked-prepare.log')
 
-// 3. A blog consumer shaped like drewmacgibbon.com: extends the layer, blog on, hoisted install.
+// 3. A blog consumer shaped like drewmacgibbon.com (extends the layer, blog on, hoisted install),
+// with its posts in the fixture source, so the check needs no CMS.
 const site = join(work, 'consumer')
-const files = {
+const posts = Object.entries(POSTS).map(([kind, post]) => {
+  const marker = `PACKED-${kind.toUpperCase()}`
+  return { ...post, title: `${marker}-TITLE`, description: `${marker}-DESCRIPTION`, html: `<p>${marker}-BODY</p>` }
+})
+writeConsumer(site, {
   'package.json': consumerPackage('foundry-packed-consumer'),
   '.npmrc': 'shamefully-hoist=true\n',
-  'nuxt.config.ts': `export default defineNuxtConfig({\n  extends: ['@incubrain/foundry'],\n  foundry: { blog: { enabled: true } },\n})\n`,
-  'content.config.ts': [
-    `import { defineContentConfig, defineCollection } from '@nuxt/content'`,
-    `import { baseBlogSchema } from '@incubrain/foundry/schemas'`,
-    ``,
-    `export default defineContentConfig({`,
-    `  collections: {`,
-    `    blog: defineCollection({ type: 'page', source: { include: 'blog/**/*.md', prefix: '/blog' }, schema: baseBlogSchema }),`,
-    `  },`,
-    `})`,
-    ``,
-  ].join('\n'),
+  'nuxt.config.ts': `export default defineNuxtConfig({\n  extends: ['@incubrain/foundry'],\n  foundry: { blog: { enabled: true }, content: { source: 'fixture' } },\n})\n`,
+  'content.fixture.json': JSON.stringify({ posts }, null, 2),
   'content/pages/index.md': '---\ntitle: Packed consumer\n---\n\nPacked consumer home.\n',
-}
-for (const [kind, { slug, front }] of Object.entries(POSTS)) {
-  const marker = `PACKED-${kind.toUpperCase()}`
-  files[`content/blog/${slug}.md`] = `---\ntitle: ${marker}-TITLE\ndescription: ${marker}-DESCRIPTION\n${front}\n---\n\n${marker}-BODY\n`
-}
-writeConsumer(site, files)
+})
 
 // 4. Install and build.
 step('install tarball', 'pnpm', ['install', '--prefer-offline'], site, 'install.log')
 step('nuxt build', 'pnpm', ['exec', 'nuxt', 'build'], site, 'build.log')
 
-// 5. Check the prerendered files.
-const read = (name) => {
-  const file = join(site, '.output/public', name)
-  return existsSync(file) ? readFileSync(file, 'utf8') : null
+// 5. Serve the build and read both files from it: posts go live between deploys, so a blog
+// site renders them per request instead of prerendering them.
+const port = await new Promise((done, fail) => {
+  const probe = createServer().once('error', fail).listen(0, '127.0.0.1', () => {
+    const { port } = probe.address()
+    probe.close(() => done(port))
+  })
+})
+const serverLog = openSync(join(work, 'server.log'), 'w')
+const server = spawn(process.execPath, ['.output/server/index.mjs'], {
+  cwd: site,
+  env: { ...process.env, HOST: '127.0.0.1', PORT: String(port) },
+  stdio: ['ignore', serverLog, serverLog],
+})
+process.on('exit', () => server.kill())
+const read = async (name) => {
+  for (const until = Date.now() + 30_000; Date.now() < until && server.exitCode === null;) {
+    const res = await fetch(`http://127.0.0.1:${port}/${name}`, { redirect: 'manual' }).catch(() => null)
+    if (res) return res.ok ? res.text() : null
+    await new Promise(done => setTimeout(done, 250))
+  }
+  return null
 }
-const txt = read('llms.txt')
-const full = read('llms-full.txt')
+const txt = await read('llms.txt')
+const full = await read('llms-full.txt')
+server.kill()
 const rec = new Recorder()
 const check = (id, name, ok, expected, actual) => rec.add(id, name, ok ? 'pass' : 'fail', expected, actual)
 const hiddenMentions = text => ['draft', 'scheduled'].flatMap(kind =>
   [POSTS[kind].slug, `PACKED-${kind.toUpperCase()}`].filter(needle => text.includes(needle)))
 
-check('txt-exists', 'llms.txt prerendered', txt !== null, '.output/public/llms.txt', txt === null ? 'missing' : `${txt.length} bytes`)
-check('full-exists', 'llms-full.txt prerendered', full !== null, '.output/public/llms-full.txt', full === null ? 'missing' : `${full.length} bytes`)
+check('txt-exists', 'llms.txt served', txt !== null, 'GET /llms.txt 200', txt === null ? `no 200, see ${join(work, 'server.log')}` : `${txt.length} bytes`)
+check('full-exists', 'llms-full.txt served', full !== null, 'GET /llms-full.txt 200', full === null ? `no 200, see ${join(work, 'server.log')}` : `${full.length} bytes`)
 if (txt !== null) {
   const liveLinks = [...txt.matchAll(/\]\(([^)]+)\)/g)].map(m => m[1]).filter(href => href.includes(POSTS.live.slug))
   check('txt-live', 'llms.txt links the live post once, at its /raw route',

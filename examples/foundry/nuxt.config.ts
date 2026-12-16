@@ -32,7 +32,8 @@ export default defineNuxtConfig({
     '/': { appLayout: 'landing' },
   },
 
-  // Scheduled blog: /blog + /blog/<slug>, posts live at their publishAt.
+  // Scheduled blog: /blog + /blog/<slug>, posts live at their publishAt. The posts
+  // come from content.fixture.json (the no-CMS fixture source).
   // The page copy and tag labels live in content/config/site.yml (`blog:`);
   // app/components/Blog{Post,Index}After.vue end every post and the list.
   foundry: {
@@ -43,6 +44,7 @@ export default defineNuxtConfig({
       readingWidth: '680px',
       typography: true,
     },
+    content: { source: 'fixture' },
   },
 
   llms: {

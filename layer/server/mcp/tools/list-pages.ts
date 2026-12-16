@@ -1,5 +1,4 @@
-import { queryCollection } from '@nuxt/content/server'
-import type { Collections } from '@nuxt/content'
+import { listAllPages } from '../../../modules/content-source/server/utils/pages'
 import { computeContentHash } from '../../utils/content-hash'
 
 export default defineMcpTool({
@@ -34,12 +33,10 @@ OUTPUT: Returns a structured list with:
       : getRequestURL(event).origin
 
     try {
-      const pages = await queryCollection(event, 'pages' as keyof Collections)
-        .select('title' as 'id', 'path' as 'id', 'description' as 'id')
-        .all()
+      const pages = await listAllPages(event)
 
       const results = await Promise.all(
-        (pages as unknown as Record<string, string>[]).map(async (page) => {
+        pages.map(async (page) => {
           let contentHash: string | null = null
           try {
             const raw = await $fetch<string>(`/raw${page.path}.md`, { baseURL: siteUrl! })

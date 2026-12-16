@@ -85,7 +85,7 @@ export const useNavigation = async () => {
         ),
       )
 
-      return collections.flat()
+      return withSourceNavigation(collections.flat(), await fetchSourcePages())
     },
   )
 

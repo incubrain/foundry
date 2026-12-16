@@ -3,8 +3,11 @@ import { createApp, createRouter, toWebHandler } from 'h3'
 /**
  * The layer's blog-reachable content routes behind h3's own app + router (the
  * same pair Nitro builds), so a URL is decoded and matched exactly as in
- * production. Only the content DB is fake: `@nuxt/content/server` is mocked
- * with `fakeContentServer` below, so every test sees these rows.
+ * production. Blog posts are the real fixture source over
+ * test/fixtures/blog/content.fixture.json (aliased in vitest.config.ts). The Nuxt
+ * Content DB for OTHER collections is fake: `@nuxt/content/server` is mocked with
+ * `fakeContentServer` below, and the module-off tests read these rows from it, the
+ * way a site with its own `blog` collection and no Foundry blog would.
  */
 export const ROWS = [
   { path: '/blog/draft-post', stem: 'blog/draft-post', title: 'Draft Post', publishAt: '2026-01-01T09:00:00Z', draft: true, body: 'SECRET-DRAFT-MARKER' },

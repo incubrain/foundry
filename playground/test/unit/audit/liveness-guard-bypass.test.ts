@@ -4,8 +4,6 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { HIDDEN, blogContentApp } from '../helpers/blog-content-app'
 
 vi.mock('@nuxt/content/server', async () => (await import('../helpers/blog-content-app')).fakeContentServer)
-vi.mock('@nuxt/content/runtime', () => ({ decompressTree: (body: unknown) => body }))
-vi.mock('@nuxtjs/mdc/runtime', () => ({ stringifyMarkdown: async (body: unknown) => String(body) }))
 mockNuxtImport('useRuntimeConfig', () => () => ({ public: { foundryBlog: { prefix: '/blog' } } }))
 
 // The 0.11.0 guard pattern-matched the RAW request pathname, but h3 dispatches

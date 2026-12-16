@@ -4,8 +4,6 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { blogContentApp } from './helpers/blog-content-app'
 
 vi.mock('@nuxt/content/server', async () => (await import('./helpers/blog-content-app')).fakeContentServer)
-vi.mock('@nuxt/content/runtime', () => ({ decompressTree: (body: unknown) => body }))
-vi.mock('@nuxtjs/mdc/runtime', () => ({ stringifyMarkdown: async (body: unknown) => String(body) }))
 const runtime = vi.hoisted(() => ({ public: {} as { foundryBlog?: { prefix: string } } }))
 mockNuxtImport('useRuntimeConfig', () => () => runtime)
 

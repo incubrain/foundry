@@ -8,7 +8,6 @@ import {
   extendPages,
 } from '@nuxt/kit'
 import { defu } from 'defu'
-import { readMinutes } from './core/post.mjs'
 import type { BlogModuleOptions, BlogRuntimeConfig } from './runtime/types'
 
 const DEFAULTS = {
@@ -40,12 +39,6 @@ export default defineNuxtModule<BlogModuleOptions>({
     const runtime: BlogRuntimeConfig = { prefix, title, readTime, postImage, readingWidth, typography }
     nuxt.options.runtimeConfig.public.foundryBlog = runtime
 
-    // Read time, once per post at build (the list endpoint never loads bodies).
-    // A `readTime` the post sets itself wins.
-    nuxt.hook('content:file:afterParse', ({ file, content, collection }) => {
-      if (collection.name === 'blog') content.readTime ??= readMinutes(file.body)
-    })
-
     // Pages: the list and one post. More specific than the catch-all, so they win.
     extendPages((pages) => {
       pages.push(
@@ -64,22 +57,16 @@ export default defineNuxtModule<BlogModuleOptions>({
     for (const name of ['BlogPostAfter', 'BlogIndexAfter']) {
       addComponent({ name, filePath: resolver.resolve(`./runtime/components/${name}.vue`), priority: -1 })
     }
+    // One post's markup, for a site's own post page or preview.
+    addComponent({ name: 'BlogPostView', filePath: resolver.resolve('./runtime/components/BlogPostView.vue') })
 
-    // Server: data endpoints, the feed, raw markdown, the content guard, and the llms/sitemap filter.
+    // Server: data endpoints, the feed, raw markdown, the content guard, and the llms/sitemap discovery plugin.
     addServerHandler({ route: '/api/_foundry/blog/posts', method: 'get', handler: resolver.resolve('./server/api/posts.get.ts') })
     addServerHandler({ route: '/api/_foundry/blog/post', method: 'get', handler: resolver.resolve('./server/api/post.get.ts') })
     addServerHandler({ route: `${prefix}/rss.xml`, method: 'get', handler: resolver.resolve('./server/routes/rss.xml.get.ts') })
     addServerHandler({ route: `/raw${prefix}/**`, method: 'get', handler: resolver.resolve('./server/routes/raw.md.get.ts') })
     addServerHandler({ middleware: true, handler: resolver.resolve('./server/middleware/content-guard.ts') })
     addServerPlugin(resolver.resolve('./server/plugins/discovery.ts'))
-
-    // Nuxt Content's raw-markdown route would serve every blog row, scheduled ones
-    // included; take the collection out of it (./server/routes/raw.md.get.ts serves
-    // live posts instead). Its own `modules:done` hook normalises the option first.
-    nuxt.hook('modules:done', () => {
-      const raw = (nuxt.options as { llms?: { contentRawMarkdown?: false | { excludeCollections?: string[] } } }).llms?.contentRawMarkdown
-      if (raw) raw.excludeCollections = [...new Set([...(raw.excludeCollections ?? []), 'blog'])]
-    })
 
     // Render-time scheduling: a post goes live between deploys, so these routes
     // must never be baked into static HTML (the layer prerenders with
@@ -100,10 +87,21 @@ export default defineNuxtModule<BlogModuleOptions>({
     nuxt.options.nitro.prerender.ignore = [
       ...(nuxt.options.nitro.prerender.ignore || []),
       new RegExp(`^(/raw)?${escaped}(/|$)`),
-      // Nuxt Content marks every collection's SQL dump `prerender: true`; a baked
-      // blog dump would sit in .output/public, served before any middleware runs.
-      /^\/__nuxt_content\/blog\//,
     ]
+
+    // llms.txt and llms-full.txt list the live posts (./server/plugins/discovery.ts), and
+    // posts go live between deploys, so they are rendered per request, not baked at build
+    // (a baked file would also need the content source reachable during the build).
+    const LLMS = /^\/llms(-full)?\.txt$/
+    nuxt.hook('nitro:config', (config) => {
+      config.prerender ||= {}
+      config.prerender.ignore = [...(config.prerender.ignore ?? []), LLMS]
+      config.prerender.routes = (config.prerender.routes ?? []).filter(route => !LLMS.test(route ?? ''))
+    })
+    nuxt.hook('prerender:routes', ({ routes }) => {
+      routes.delete('/llms.txt')
+      routes.delete('/llms-full.txt')
+    })
   },
 })
 

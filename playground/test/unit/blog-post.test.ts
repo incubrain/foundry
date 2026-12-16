@@ -3,11 +3,9 @@ import { describe, it, expect } from 'vitest'
 import {
   isLive,
   isSlug,
-  parsePost,
   parsePublishAt,
   postState,
   readMinutes,
-  renderPost,
   slugify,
   validatePostInput,
 } from '@incubrain/foundry/modules/blog/core/post.mjs'
@@ -86,56 +84,6 @@ describe('slugify', () => {
   })
 })
 
-describe('renderPost / parsePost', () => {
-  const post = {
-    frontmatter: {
-      title: 'A: tricky "title"',
-      description: 'Colons: and # hashes',
-      publishAt: '2026-10-20T09:00:00.000Z',
-      draft: false,
-      tags: ['a', 'b'],
-      image: { src: '/x.png', alt: 'x' },
-      source: 'polaris:article/abc',
-    },
-    body: 'Hello\n\n## There\n',
-  }
-
-  it('round-trips and is stable', () => {
-    const text = renderPost(post)
-    const back = parsePost(text)
-    expect(back.frontmatter).toEqual(post.frontmatter)
-    expect(back.body).toBe('Hello\n\n## There')
-    expect(renderPost(back)).toBe(text)
-  })
-
-  it('writes keys in a fixed order, quotes publishAt, always writes draft', () => {
-    const text = renderPost({ frontmatter: { source: 's', publishAt: '2026-10-20T09:00:00.000Z', title: 'T', extra: 1 }, body: 'x' })
-    expect(text.split('\n').slice(0, 7)).toEqual([
-      '---',
-      'title: T',
-      'publishAt: "2026-10-20T09:00:00.000Z"',
-      'draft: false',
-      'source: s',
-      'extra: 1',
-      '---',
-    ])
-  })
-
-  it('drops empty optionals and handles an empty body and CRLF', () => {
-    const text = renderPost({ frontmatter: { title: 'T', publishAt: '2026-10-20T09:00:00.000Z', description: '', tags: [] }, body: '' })
-    expect(text).toBe('---\ntitle: T\npublishAt: "2026-10-20T09:00:00.000Z"\ndraft: false\n---\n')
-    expect(parsePost('---\r\ntitle: T\r\n---\r\n\r\nline1\r\nline2\r\n').body).toBe('line1\nline2')
-  })
-
-  it('reads text with no frontmatter as body only', () => {
-    expect(parsePost('just text\n')).toEqual({ frontmatter: {}, body: 'just text' })
-  })
-
-  it('keeps unquoted ISO timestamps as strings', () => {
-    expect(parsePost('---\ntitle: T\npublishAt: 2026-10-20T09:00:00Z\n---\n').frontmatter.publishAt).toBe('2026-10-20T09:00:00Z')
-  })
-})
-
 describe('validatePostInput', () => {
   it('derives the slug and normalises publishAt to UTC', () => {
     const r = validatePostInput({ title: 'Hello World', body: 'x', publishAt: '2026-10-20T14:30:00+05:30' })
@@ -154,7 +102,8 @@ describe('validatePostInput', () => {
       { title: 'T' },
       { title: 'T', body: 'x', slug: '../etc' },
       { title: 'T', body: 'x', publishAt: 'soon' },
-      { title: 'T', body: 'x', canonical: 'not a url' },
+      { title: 'T', body: 'x', baseVersion: 1 },
+      { title: 'T', body: 'x', draft: true },
       { title: 'T', body: 'x', surprise: true },
       { title: 'मराठी', body: 'x' },
       'nope',
@@ -164,6 +113,13 @@ describe('validatePostInput', () => {
       expect(r.ok).toBe(false)
       if (!r.ok) expect(r.message.length).toBeGreaterThan(0)
     }
+  })
+})
+
+describe('validatePostInput (CMS fields)', () => {
+  it('accepts author, tags, description and baseVersion', () => {
+    const r = validatePostInput({ title: 'T', body: 'x', author: 'A', tags: ['a'], description: 'd', baseVersion: 'v1:abc' })
+    expect(r).toMatchObject({ ok: true, value: { baseVersion: 'v1:abc', tags: ['a'] } })
   })
 })
 

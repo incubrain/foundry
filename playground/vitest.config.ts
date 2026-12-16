@@ -2,6 +2,16 @@ import { resolve } from 'node:path'
 import { defineVitestConfig } from '@nuxt/test-utils/config'
 
 export default defineVitestConfig({
+  resolve: {
+    // The blog's server code reads posts through `#foundry/content-source`, which the
+    // content-source module aliases per site. Unit tests run the real fixture source
+    // over the blog-liveness fixture's posts.
+    alias: {
+      '#foundry/content-source': resolve(__dirname, '../layer/modules/content-source/sources/fixture/server.ts'),
+      '#foundry/content-components': resolve(__dirname, './test/fixtures/content-components.ts'),
+      '#foundry/content-fixture': resolve(__dirname, './test/fixtures/blog/content.fixture.json'),
+    },
+  },
   test: {
     name: 'playground',
     environment: 'nuxt',

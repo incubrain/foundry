@@ -1,6 +1,5 @@
 import { z } from 'zod'
-import { queryCollection } from '@nuxt/content/server'
-import type { Collections } from '@nuxt/content'
+import { listAllPages } from '../../../modules/content-source/server/utils/pages'
 import { computeContentHash } from '../../utils/content-hash'
 import { inferSiteURL } from '../../../shared/utils/meta'
 
@@ -30,13 +29,11 @@ OUTPUT: Returns path, collection name, contentHash (SHA-256), and modifiedAt for
       const allItems = await Promise.all(
         collections.map(async (col) => {
           try {
-            const items = await queryCollection(event, col as keyof Collections)
-              .select('path' as 'id', 'date' as 'id')
-              .all()
+            const items = await listAllPages(event)
 
             const enriched = await Promise.all(
-              (items as unknown as Record<string, string>[]).map(async (item) => {
-                const modifiedAt = item.date || null
+              items.map(async (item) => {
+                const modifiedAt = item.updatedAt || null
                 if (sinceDate && modifiedAt && new Date(modifiedAt) < sinceDate) {
                   return null
                 }

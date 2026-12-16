@@ -60,6 +60,9 @@ export default defineNuxtConfig({
     // filter does not depend on this order: Nitro plugin order differs once the
     // layer is installed from npm, so the filter registers its hooks on the first
     // request (product-validator-m0s.45; `pnpm smoke:packed` pins it).
+    // Content source (product-validator-0bj): where posts, and opted-in pages, come
+    // from. Before the blog, which reads it through `#foundry/content-source`.
+    resolve('./modules/content-source'),
     resolve('./modules/blog'),
     '@nuxt/image',
     '@nuxtjs/mcp-toolkit',
