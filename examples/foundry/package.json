@@ -12,7 +12,7 @@
     "@iconify-json/lucide": "^1.2.165",
     "@iconify-json/simple-icons": "^1.2.106",
     "@incubrain/foundry": "workspace:^",
-    "better-sqlite3": "^12.8.0",
+    "better-sqlite3": "^13.2.0",
     "nuxt": "^4.7.1",
     "nuxt-studio": "^1.8.2"
   }
