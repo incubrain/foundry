@@ -1,0 +1,72 @@
+/* foundry.incubrain.org: the colours, type and few shared classes of the site.
+   Plain CSS, outside the Tailwind graph. Each section carries its own scoped styles.
+   The font families are loaded by @nuxt/fonts (nuxt.config.ts `fonts`). */
+
+:root {
+  --ink: #0B0D0C;
+  --line: #E1E6E2;
+  --quiet: #F2F5F2;
+  --q: #525C56;
+  --g: #46DB50;
+  --ease: cubic-bezier(.16, 1, .3, 1);
+  --sh: 0 0 0 1px rgba(11, 20, 14, .09), 0 2px 4px rgba(11, 20, 14, .04), 0 16px 32px -12px rgba(11, 20, 14, .14);
+  --sans: 'Familjen Grotesk', 'Helvetica Neue', Arial, sans-serif;
+  --mono: 'Martian Mono', 'SF Mono', Menlo, monospace;
+  /* Nuxt UI sets body and headings in --font-sans */
+  --font-sans: var(--sans);
+  /* the four kinds of site the try-it sketches */
+  --k1: 'Young Serif', Georgia, serif;
+  --k2: 'Archivo', 'Arial Black', Arial, sans-serif;
+  --k3: 'Onest', 'Helvetica Neue', Arial, sans-serif;
+  --k4: 'Bricolage Grotesque', 'Helvetica Neue', sans-serif;
+}
+
+body {
+  background: #fff;
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 18px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+button { cursor: pointer }
+h1, h2, h3 { text-wrap: balance }
+p { text-wrap: pretty }
+
+/* Dark parts set --focus to the green. */
+:focus-visible { outline: 3px solid var(--focus, var(--ink)); outline-offset: 3px }
+
+.wrap { width: 100%; max-width: 1440px; margin: 0 auto; padding-left: 40px; padding-right: 40px }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+.lead { font-size: 20px; line-height: 1.45; letter-spacing: -.008em; color: #232B27 }
+.cap { font-size: 14px; line-height: 1.4; color: var(--q) }
+.mark { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 700; font-size: 23px; letter-spacing: -.03em; text-decoration: none }
+.mark-i { flex: none; width: 26px; height: 24px }
+/* type inside the home page's sections (class "sec"). Zero-specificity, so each
+   section's scoped styles win, and kept off the blog's Nuxt UI pages. */
+:where(.sec) :where(h1, h2, h3) { font-weight: 600 }
+:where(.sec) h2 { font-size: 72px; line-height: .98; letter-spacing: -.042em }
+:where(.sec) h3 { font-size: 38px; line-height: 1.06; letter-spacing: -.034em }
+:where(.sec) :where(code, pre) { font-family: var(--mono); font-stretch: 80%; font-size: inherit; letter-spacing: -.01em }
+/* a step on a path: a dot and a few words */
+.st { display: flex; align-items: center; gap: 9px; margin-bottom: 12px; font-size: 16px; font-weight: 600; line-height: 1.25; letter-spacing: -.01em }
+.st::before { content: ''; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--ink) }
+
+@media (max-width: 1179px) {
+  :where(.sec) h2 { font-size: 60px }
+}
+@media (max-width: 699px) {
+  :where(.sec) h2 { font-size: 42px; line-height: 1 }
+  :where(.sec) h3 { font-size: 27px }
+  body { font-size: 17px }
+  .wrap { padding-left: 20px; padding-right: 20px }
+  .lead { font-size: 17px; line-height: 1.4 }
+  .mark { font-size: 21px; gap: 8px }
+  .st { margin-bottom: 8px; font-size: 15px }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important }
+}

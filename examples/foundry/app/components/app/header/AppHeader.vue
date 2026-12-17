@@ -1,98 +1,59 @@
 <script setup lang="ts">
-// Station override: the masthead strip IS the site header — the instrument is
-// the top chrome. Replaces the layer's generic UHeader on this one-page site.
-import type { Ref } from 'vue'
-
-interface HeaderConfig {
-  socials?: Record<string, string>
-  navigation?: { label: string, to: string }[]
-}
-
-const headerData = inject<Ref<HeaderConfig>>('navigation_header')
-const nav = computed(() => headerData?.value?.navigation ?? [])
-const socials = computed(() => headerData?.value?.socials ?? {})
-
-const { trackEvent } = useEvents()
-function onSocial(name: string) {
-  trackEvent({ id: `offer_click_social_header_${name}`, type: 'offer_click', target: 'social_external' })
-}
-
-const utc = useState('station-utc', () => new Date().toISOString().slice(0, 19).replace('T', ' '))
-let timer: ReturnType<typeof setInterval> | undefined
-onMounted(() => {
-  timer = setInterval(() => {
-    utc.value = new Date().toISOString().slice(0, 19).replace('T', ' ')
-  }, 1000)
-})
-onUnmounted(() => clearInterval(timer))
+// The site's own header, on every page: the mark, Docs, GitHub and Start.
+// Light only, so no colour-mode switch; no search. Words: content/config/navigation.yml.
+const { header } = await useSiteNavigation()
 </script>
 
 <template>
   <header
-    class="sticky top-0 z-40 border-b st-rule"
-    style="background: var(--st-soot)"
+    id="top"
+    class="wrap nav"
   >
-    <div class="flex flex-wrap items-center justify-between gap-x-5 gap-y-1 px-5 py-3 sm:px-8">
-      <NuxtLink
-        to="/"
-        class="st-mono-label whitespace-nowrap !text-[0.62rem] sm:!text-[0.7rem]"
-        style="color: var(--st-light)"
-      >
-        FOUNDRY · SIGNAL STATION №1
-      </NuxtLink>
-
-      <nav
-        v-if="nav.length"
-        aria-label="Sections"
-        class="hidden items-center gap-1 md:flex"
-      >
-        <a
-          v-for="item in nav"
-          :key="item.to"
-          :href="item.to"
-          class="st-invert st-mono px-2 py-1 !text-[0.66rem] !tracking-[0.1em] uppercase"
-          style="color: var(--st-dim)"
-        >{{ item.label }}</a>
-      </nav>
-
-      <p class="st-mono flex items-center gap-3 whitespace-nowrap !text-[0.66rem]">
-        <a
-          v-if="socials.x"
-          :href="socials.x"
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="X (Twitter)"
-          class="st-invert inline-flex items-center px-1.5 py-1"
-          style="color: var(--st-dim)"
-          @click="onSocial('x')"
-        ><UIcon
-          name="i-simple-icons-x"
-          class="size-3.5 shrink-0"
-        /></a>
-        <a
-          v-if="socials.github"
-          :href="socials.github"
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="GitHub"
-          class="st-invert inline-flex items-center px-1.5 py-1"
-          style="color: var(--st-dim)"
-          @click="onSocial('github')"
-        ><UIcon
-          name="i-simple-icons-github"
-          class="size-3.5 shrink-0"
-        /></a>
-        <span class="flex items-center gap-2">
-          <span
-            class="st-rec-lamp inline-block h-2 w-2 rounded-full"
-            style="background: var(--st-verm)"
-            aria-hidden="true"
-          />
-          <span class="sr-only">recording,</span>
-          <time :datetime="utc.replace(' ', 'T') + 'Z'">{{ utc }} UTC</time>
-        </span>
-      </p>
-    </div>
+    <NuxtLink
+      class="mark"
+      to="/#top"
+      :aria-label="header?.top"
+    >
+      <UIcon
+        name="i-custom:foundry"
+        class="mark-i"
+        aria-hidden="true"
+      />{{ header?.title }}
+    </NuxtLink>
+    <nav
+      class="navl"
+      :aria-label="header?.label"
+    >
+      <a
+        v-for="link in header?.navigation"
+        :key="link.to"
+        :href="link.to"
+      >{{ link.label }}</a>
+    </nav>
+    <NuxtLink
+      v-if="header?.action"
+      class="btn"
+      :to="header.action.to"
+      data-signal-target="start-header"
+    >
+      {{ header.action.label }}
+    </NuxtLink>
   </header>
-  <SignalToasts />
 </template>
+
+<style scoped>
+.nav { display: flex; align-items: center; gap: 36px; height: 76px }
+.navl { display: flex; gap: 28px; margin-left: auto; font-size: 17px; font-weight: 500 }
+.navl a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none }
+.navl a:hover { text-decoration: underline; text-underline-offset: 5px }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 22px; border-radius: 9px; background: var(--ink); color: #fff; font-weight: 600; font-size: 17px; text-decoration: none }
+.btn:hover { background: #2A332E }
+
+@media (max-width: 699px) {
+  .nav { height: 64px; gap: 18px }
+  /* links padded out to 44px wide; the gap and margin take it back, so nothing moves */
+  .navl { gap: 8px; margin-right: -5px; font-size: 16px }
+  .navl a { padding: 0 5px }
+  .btn { min-height: 44px; padding: 0 16px; font-size: 16px }
+}
+</style>

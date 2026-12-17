@@ -5,6 +5,15 @@ const { resolve } = createResolver(import.meta.url)
 const SITE_URL
   = process.env.NUXT_PUBLIC_SITE_URL || 'https://foundry.incubrain.org'
 
+// The home page's own words (content/pages/index.md), for search engines and assistants.
+const DESCRIPTION
+  = 'Foundry is an open-source website for founders to start from. Make it the front door for you, your brand, your product or your service.'
+
+// A variable axis besides weight, asked of Google Fonts for one family.
+const axis = (tag: 'wdth' | 'opsz', min: number, max: number) => ({
+  google: { experimental: { variableAxis: { [tag]: [[String(min), String(max)] as [string, string]] } } },
+})
+
 export default defineNuxtConfig({
   extends: ['@incubrain/foundry'],
 
@@ -13,23 +22,35 @@ export default defineNuxtConfig({
   // proving consumer config still wins.
   modules: ['nuxt-studio'],
 
-  css: [resolve('./app/assets/css/station.css')],
+  css: [resolve('./app/assets/css/site.css')],
 
   site: {
     name: 'Foundry',
     url: SITE_URL,
-    description:
-      'A Nuxt 4 layer that wraps your website in a recording instrument — every visit, capture, and error, human or machine, streamed raw to where you decide.',
+    description: DESCRIPTION,
   },
 
-  // The station is a dark instrument; the world commits to it.
-  colorMode: {
-    preference: 'dark',
-    fallback: 'dark',
-  },
+  // Light only: without the colour-mode module there is no switch, no dark class
+  // and no colour-mode script in the page.
+  ui: { colorMode: false },
 
   routeRules: {
     '/': { appLayout: 'landing' },
+  },
+
+  // The design's families, self-hosted by @nuxt/fonts (Nuxt UI's font loader).
+  // `global` because the stylesheets name them through custom properties.
+  fonts: {
+    defaults: { styles: ['normal'] },
+    families: [
+      { name: 'Familjen Grotesk', provider: 'google', weights: ['400 700'], global: true },
+      { name: 'Martian Mono', provider: 'google', weights: ['400 700'], global: true, providerOptions: axis('wdth', 75, 112.5) },
+      // The four kinds of site the try-it sketches
+      { name: 'Young Serif', provider: 'google', weights: [400], global: true },
+      { name: 'Archivo', provider: 'google', weights: ['400 900'], global: true, providerOptions: axis('wdth', 62, 125) },
+      { name: 'Onest', provider: 'google', weights: ['400 800'], global: true },
+      { name: 'Bricolage Grotesque', provider: 'google', weights: ['400 800'], global: true, providerOptions: axis('opsz', 12, 96) },
+    ],
   },
 
   // Scheduled blog: /blog + /blog/<slug>, posts live at their publishAt. The posts
@@ -49,15 +70,14 @@ export default defineNuxtConfig({
 
   llms: {
     domain: SITE_URL,
-    title: 'Foundry — Signal Station',
-    description:
-      'Open-source Nuxt 4 validation layer: wraps a website in a signal-recording instrument (captures, events, errors, visitor classification human|agent|bot) with a pull-based export, MCP tools, and an agent-first surface. MIT licensed.',
+    title: 'Foundry',
+    description: `${DESCRIPTION} The parts every site needs are there, already set up for search engines and AI assistants to find, so you spend your time on what only you can do.`,
 
     sections: [
       {
         title: 'Overview',
         description:
-          'The full system on one page: the agent-traffic reading, the wrap/stream/decide loop, signal channels, agent-first surfaces, and the honest station log.',
+          'The whole of Foundry on one page: try it with your own words, how a visitor finds a site, what AI assistants read, the parts that record every press, and how to start.',
         contentCollection: 'pages',
         contentFilters: [{ field: 'path', operator: '=', value: '/' }],
       },

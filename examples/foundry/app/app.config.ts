@@ -1,7 +1,7 @@
 export default defineAppConfig({
-  title: 'Foundry — Signal Station',
+  title: 'Foundry',
   description:
-    'A Nuxt 4 layer that wraps your website in a recording instrument for the agent-first web.',
+    'Foundry is an open-source website for founders to start from. Make it the front door for you, your brand, your product or your service.',
 
   url: 'https://foundry.incubrain.org',
 
