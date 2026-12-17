@@ -10,19 +10,18 @@ Use this agent when you need to understand how a feature works across the layer,
 
 ```
 layer/                    → Nuxt layer (core reusable code)
-layer/modules/            → Feature modules (events, rss)
+layer/modules/            → Feature modules (blog, content-source, events, indexnow, kit, markdown-rewrite, review, rss)
 examples/foundry/         → Founder Funnel example app
-shared/config/            → Shared configuration
-shared/types/             → Shared TypeScript types
+layer/shared/             → Shared constants and taxonomies
 ```
 
 ## Research Strategy
 
-1. Check module AGENTS.md first — each module in `layer/modules/` has its own AGENTS.md with file maps and architecture docs
+1. Check module AGENTS.md first, where it has one (blog, events, review, rss) — it has file maps and architecture docs
 2. Use file maps to identify key files before reading code
 3. Follow import chains to understand dependencies
-4. Check `shared/types/` for type definitions
-5. Check `shared/config/` for configuration schemas
+4. Check `layer/shared/types/` for type definitions
+5. Check `layer/shared/` for shared constants and taxonomies
 
 ## Output
 
