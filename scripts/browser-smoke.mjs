@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Browser smoke runner for any Foundry site (playwright-core + Chrome).
+// Browser smoke runner for any Foundry site (playwright-core + its headless shell).
 //
 //   pnpm smoke:browser <baseUrl> [--routes=sitemap|/a,/b] [--viewports=desktop,mobile]
 //                                [--max-routes=N] [--telemetry=live|stub] [--concurrency=N]
@@ -12,6 +12,7 @@
 // Output: logs/smoke/browser-<host>-<ts>/{report.json,summary.md,*.png}. Exit 1 on any
 // error-level finding. See docs/debugging.md.
 
+import { existsSync, readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
@@ -119,15 +120,22 @@ const devServer = local && /\/@vite\/client/.test((await request(base.href)).tex
 
 // -- browser --------------------------------------------------------------------------------
 async function launchBrowser() {
+  // Never `channel: 'chrome'`: macOS sends clicked links to a headless copy of the user's own Chrome.
+  const cache = join(homedir(), 'Library/Caches/ms-playwright')
+  const builds = existsSync(cache) ? readdirSync(cache).filter(dir => /^chromium_headless_shell-\d+$/.test(dir)) : []
   const attempts = [
-    { label: 'Google Chrome (channel)', options: { channel: 'chrome' } },
-    { label: 'Playwright chromium', options: {} },
+    { label: 'Playwright headless shell', options: {} },
+    ...builds.sort((a, b) => b.split('-')[1] - a.split('-')[1]).map(dir => ({
+      label: `cached ${dir}`,
+      options: { executablePath: join(cache, dir, `chrome-headless-shell-mac-${process.arch}`, 'chrome-headless-shell') },
+    })),
   ]
   const failures = []
   for (const attempt of attempts) {
     try {
       const browser = await chromium.launch({ headless: true, ...attempt.options })
-      return { browser, label: `${attempt.label} ${browser.version()}` }
+      const { processInfo } = await (await browser.newBrowserCDPSession()).send('SystemInfo.getProcessInfo')
+      return { browser, pid: processInfo.find(info => info.type === 'browser').id, label: `${attempt.label} ${browser.version()}` }
     }
     catch (error) {
       failures.push(`${attempt.label}: ${String(error.message).split('\n')[0]}`)
@@ -140,7 +148,7 @@ async function launchBrowser() {
 }
 
 const started = Date.now()
-const { browser, label: browserLabel } = await launchBrowser()
+const { browser, pid: browserPid, label: browserLabel } = await launchBrowser()
 const slug = `browser-${hostSlug(baseUrl)}-${stamp(new Date(started))}`
 
 const routeSlug = route => (route === '/' ? 'home' : route.replace(/^\/|\/$/g, '').replace(/[^a-z0-9]+/gi, '-').slice(0, 60) || 'home')
@@ -473,7 +481,15 @@ await outDir()
 const tasks = routes.flatMap(route => viewportNames.map(viewportName => ({ route, viewportName })))
 const results = await mapPool(tasks, concurrency, checkRoute)
 const nav = await checkNav(routes[0])
+// close() waits for the browser to exit, for up to 30 s; kill it after 2.
+const forceClose = setTimeout(() => {
+  try {
+    process.kill(-browserPid, 'SIGKILL')
+  }
+  catch { /* already gone */ }
+}, 2000)
 await browser.close()
+clearTimeout(forceClose)
 
 const all = [...results.flatMap(result => result.findings.map(finding => ({ ...finding, route: result.route, viewport: result.viewport }))),
   ...nav.findings.map(finding => ({ ...finding, route: nav.route, viewport: 'desktop (nav)' }))]
