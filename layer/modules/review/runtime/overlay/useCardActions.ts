@@ -1,9 +1,9 @@
-// One comment's actions before End review: reword it, add more context (a reply), or delete it.
-import { ref } from 'vue'
+// One comment's actions until it is sent: reword it, add more to it (a reply), or delete it.
+import { ref, watch } from 'vue'
 import { refAutoReset } from '@vueuse/core'
 import type { ReviewApi } from './api'
 
-export type CardMode = 'view' | 'edit' | 'context'
+export type CardMode = 'view' | 'edit' | 'more'
 
 export function useCardActions(api: ReviewApi, id: () => string, changed: () => void) {
   const mode = ref<CardMode>('view')
@@ -24,5 +24,9 @@ export function useCardActions(api: ReviewApi, id: () => string, changed: () => 
     void run(api.remove(id()))
   }
   const setMode = (m: CardMode) => void (mode.value = m)
+  watch(id, () => {
+    mode.value = 'view'
+    armed.value = failed.value = false
+  })
   return { mode, failed, armed, save, remove, setMode }
 }

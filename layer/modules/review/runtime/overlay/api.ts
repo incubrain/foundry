@@ -1,22 +1,24 @@
 // Polaris `/api/site-review/*` — the one door the page may knock on. Every call carries the review token.
 import { endOutcome, parseState, type EndOutcome, type SiteState } from './sitting'
 import type { LogRow } from './logs'
-import type { Anchor, ReviewCtx, Row, Thread } from './types'
+import type { Anchor, Change, ReviewCtx, Row, Thread } from './types'
 
-/** Polaris's log read can take ~2 min; past this, End review sends as if it found nothing. */
+/** Polaris's log read can take ~2 min; past this, the review finishes as if it found nothing. */
 export const LOGS_WAIT_MS = 150_000
 
 export interface ReviewApi {
-  /** Every thread on the site (the slideover lists them all; pins filter to this route). */
-  threads: () => Promise<Thread[]>
-  add: (c: { route: string, text: string, voice: boolean, anchor: Anchor }) => Promise<Row | null>
+  /** Every thread on the site (the walk crosses routes; pins filter to this one). Null when Polaris did not answer. */
+  threads: () => Promise<Thread[] | null>
+  /** The work done since `since`, a commit or a time. Null when Polaris could not say. */
+  changes: (since: string) => Promise<Change[] | null>
+  add: (c: { route: string, text: string, voice: boolean, anchor: Anchor | null }) => Promise<Row | null>
   transcribe: (audio: Blob) => Promise<{ text: string, took_ms: number | null } | null>
   verify: (id: string, verdict: 'ok' | 'reopen', text?: string) => Promise<boolean>
-  /** Before End review: reword a comment, drop it, or add more context as a reply. */
+  /** Before it is sent: reword a comment, drop it, or add more to it as a reply. */
   edit: (id: string, text: string) => Promise<boolean>
   remove: (id: string) => Promise<boolean>
   reply: (id: string, text: string, voice: boolean) => Promise<boolean>
-  /** "End review": the only send. Takes no parameters — Polaris decides what runs from the token's site. */
+  /** The only send, when a review is finished. Takes no parameters — Polaris decides what runs from the token's site. */
   end: () => Promise<EndOutcome>
   state: () => Promise<SiteState | null>
   /** The log watcher's capture. `keepalive` on pagehide, so the rows outlive the page. */
@@ -40,7 +42,8 @@ export function makeApi({ token, origin }: Pick<ReviewCtx, 'token' | 'origin'>):
   const json = (body: unknown) => ({ headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
   const post = (path: string, body: unknown) => call(path, { method: 'POST', ...json(body) })
   return {
-    threads: async () => (await call('comments'))?.threads ?? [],
+    threads: async () => (await call('comments'))?.threads ?? null,
+    changes: async since => (await call(`changes?since=${encodeURIComponent(since)}`))?.changes ?? null,
     add: async c => (await post('comments', c))?.row ?? null,
     transcribe: async audio => await call('transcribe', { method: 'POST', headers: { 'content-type': audio.type || 'audio/webm' }, body: audio }),
     verify: async (id, verdict, text) => !!(await post(`comments/${id}/verify`, { verdict, text })),

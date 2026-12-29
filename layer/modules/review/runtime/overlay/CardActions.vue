@@ -14,14 +14,14 @@ defineProps<{ act: ReturnType<typeof useCardActions> }>()
     </button>
     <button
       class="ghost"
-      @click="act.setMode('context')"
+      @click="act.setMode('more')"
     >
-      Add context
+      Add more
     </button>
     <span
       v-if="act.failed.value"
       class="soft warn"
-    >Could not save — try again.</span>
+    >Could not save. Try again.</span>
     <span class="grow" />
     <button
       class="ghost danger"

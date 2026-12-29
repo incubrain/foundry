@@ -5,7 +5,7 @@ import { makeApi, type ReviewApi } from '@incubrain/foundry/modules/review/runti
 import { chunk, makeBatch, MAX_ROWS, type LogRow } from '@incubrain/foundry/modules/review/runtime/overlay/logs'
 import { slowText } from '@incubrain/foundry/modules/review/runtime/overlay/slow'
 import { fromLogs, type Row } from '@incubrain/foundry/modules/review/runtime/overlay/types'
-import { logsNote, useEnd } from '@incubrain/foundry/modules/review/runtime/overlay/useEnd'
+import { logsNote, useFinish } from '@incubrain/foundry/modules/review/runtime/overlay/useFinish'
 
 const POLARIS = 'http://localhost:4317'
 const row = (text = 'boom'): LogRow => ({ kind: 'console', level: 'error', text, at: '2026-12-11T00:00:00.000Z', route: '/' })
@@ -95,46 +95,28 @@ describe('api: logs', () => {
   })
 })
 
-describe('two-step End', () => {
-  const apiWith = (added: number) => {
-    const end = vi.fn<ReviewApi['end']>(async () => ({ ok: true, threads: 2, closed: false }))
-    let resolve = (_: number) => {}
-    const reviewLogs = vi.fn(() => new Promise<number>((r) => {
-      resolve = r
-    }))
-    return { api: { end, reviewLogs } as unknown as ReviewApi, end, reviewLogs, answer: () => resolve(added) }
-  }
-
-  it('findings: reads the logs once, opens the panel with the count, and only the next click sends', async () => {
-    const { api, end, reviewLogs, answer } = apiWith(2)
-    const changed = vi.fn()
-    const found = vi.fn()
-    const e = useEnd(api, changed, vi.fn(), found)
-    const first = e.end()
-    await vi.waitFor(() => expect(reviewLogs).toHaveBeenCalledOnce())
-    expect(e.label.value).toBe('Reading the logs…')
-    void e.end() // ignored while reading
-    answer()
+describe('Finish review reads the logs once', () => {
+  it('found some: they join the comments and nothing is sent; the next click sends without reading again', async () => {
+    const end = vi.fn<ReviewApi['end']>(async () => ({ ok: true, threads: 2, closed: true }))
+    const reviewLogs = vi.fn(async () => 2)
+    const steps = { unsent: async () => true, changed: vi.fn(async () => {}), found: vi.fn(), done: vi.fn() }
+    vi.stubGlobal('parent', { postMessage: vi.fn() })
+    const f = useFinish({ end, reviewLogs } as unknown as ReviewApi, steps)
+    const first = f.finish()
+    expect(f.busy.value).toBe(true)
     await first
+    expect(steps.found).toHaveBeenCalledOnce()
     expect(end).not.toHaveBeenCalled()
-    expect([changed, found].map(f => f.mock.calls.length)).toEqual([1, 1])
-    expect(e.armed.value).toBe(logsNote(2))
-    expect(e.armed.value).toBe('2 issues from the logs added. Remove any you don\'t want, then End again')
-    await e.end()
-    expect(end).toHaveBeenCalledOnce()
+    expect(f.note.value).toBe(logsNote(2))
+    expect(f.note.value).toBe('2 problems from the site’s logs joined your comments. Delete any you don’t want, then finish.')
+    await f.finish()
     expect(reviewLogs).toHaveBeenCalledOnce()
-    expect([e.armed.value, e.sent.value, e.label.value]).toEqual(['', true, 'End review'])
+    expect(end).toHaveBeenCalledOnce()
+    expect(steps.done).toHaveBeenCalledWith(true)
   })
 
-  it('no findings (or no answer in time): sends straight away', async () => {
-    const { api, end, reviewLogs, answer } = apiWith(0)
-    const e = useEnd(api, vi.fn(), vi.fn())
-    const done = e.end()
-    await vi.waitFor(() => expect(reviewLogs).toHaveBeenCalledOnce())
-    answer()
-    await done
-    expect(end).toHaveBeenCalledOnce()
-    expect(e.armed.value).toBe('')
+  it('one problem reads as one', () => {
+    expect(logsNote(1)).toMatch(/^1 problem from/)
   })
 })
 

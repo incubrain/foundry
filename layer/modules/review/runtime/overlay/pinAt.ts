@@ -14,3 +14,16 @@ export function pinAt(el: Element): Record<string, string> {
   const at = (v: number, scroll: number) => `${Math.max(0, v + (fixed ? 0 : scroll) - 10)}px`
   return { position: fixed ? 'fixed' : 'absolute', left: at(r.left, scrollX), top: at(r.top, scrollY) }
 }
+
+const GAP = 6
+/** The ring around an element: its box and a little air, kept inside the page so it never makes the page scroll sideways. */
+export function ringAt(el: Element): Record<string, string> {
+  const r = el.getBoundingClientRect()
+  const fixed = inFixed(el)
+  const [x, y] = fixed ? [0, 0] : [scrollX, scrollY]
+  const left = Math.max(2, r.left + x - GAP)
+  const top = Math.max(2, r.top + y - GAP)
+  const right = Math.min(document.documentElement.clientWidth + x - 2, r.right + x + GAP)
+  const bottom = Math.min(Math.max(r.bottom, document.body.getBoundingClientRect().bottom) + y, r.bottom + y + GAP)
+  return { position: fixed ? 'fixed' : 'absolute', left: `${left}px`, top: `${top}px`, width: `${Math.max(0, right - left)}px`, height: `${Math.max(0, bottom - top)}px` }
+}

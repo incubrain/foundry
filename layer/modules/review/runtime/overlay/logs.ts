@@ -44,7 +44,7 @@ export function makeBatch(send: (rows: LogRow[], keepalive: boolean) => Promise<
 }
 
 let flushing: () => Promise<unknown> = async () => {}
-/** End review flushes first, so the log read sees this page's latest rows. */
+/** Finish review flushes first, so the log read sees this page's latest rows. */
 export const flushLogs = () => flushing()
 
 /** `onPage`: called after each client-side navigation (Nuxt `page:finish`). */

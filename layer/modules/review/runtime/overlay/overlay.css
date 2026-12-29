@@ -22,7 +22,6 @@ textarea:focus, input:focus { outline: none; border-color: var(--accent); }
 /* Buttons */
 button { font: inherit; font-size: 13px; cursor: pointer; border-radius: 8px; border: 1px solid var(--line-2); padding: 6px 12px; color: var(--ink); background: var(--surface-2); }
 button.ghost { background: transparent; color: var(--ink-soft); } button.ghost:hover { color: var(--ink); }
-button.ghost.pressed { color: var(--ink); background: var(--surface-2); }
 button.ghost.danger:hover { color: var(--fail); border-color: var(--fail); }
 button.go { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
 button.go:disabled, button.end:disabled, button:disabled { opacity: 0.4; cursor: default; }
@@ -43,32 +42,41 @@ button.end { background: transparent; color: var(--accent); border-color: var(--
 .pin.fixed { background: var(--accent); box-shadow: 0 0 0 3px rgba(5, 223, 114, 0.35); }
 
 /* Pill */
-.pill { position: fixed; z-index: 2147483647; right: 16px; bottom: 16px; display: flex; align-items: center; gap: 6px; padding: 5px; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45); transition: right 0.2s ease; }
-.pill > button { border-radius: 999px; }
-.pill.shifted { right: 376px; }
-.status { padding: 0 8px; font-weight: 600; color: var(--ink-soft); } .status.check { color: var(--warn); } .status.done { color: var(--accent); }
-.note { padding: 0 6px; }
+.pill { position: fixed; z-index: 2147483647; right: 16px; bottom: 16px; display: flex; align-items: center; gap: 6px; padding: 5px; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45); }
+.pill > button { flex: none; border-radius: 999px; }
+.status, .note { padding: 0 8px; }
+.status { color: var(--ink-soft); }
 
-/* Slideover — canvas "This round" */
-.slideover { position: fixed; z-index: 2147483646; top: 0; right: 0; bottom: 0; width: 360px; display: flex; flex-direction: column; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -12px 0 40px rgba(0, 0, 0, 0.35); animation: slide-in 0.18s ease-out; }
-@keyframes slide-in { from { transform: translateX(24px); opacity: 0; } }
-.slideover header { display: flex; align-items: flex-start; justify-content: space-between; padding: 16px 18px; border-bottom: 1px solid var(--line); }
-.slideover header b { display: block; font-size: 16px; } .slideover header small { font-size: 13px; color: var(--ink-faint); }
-.slideover .list { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
-.slideover footer { padding: 14px 18px; border-top: 1px solid var(--line); font-size: 13px; line-height: 19px; color: var(--ink-faint); } .slideover footer b { color: var(--ink); }
-.slide-card { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 20px; }
-.slide-card.logs { border-color: color-mix(in srgb, var(--highlight) 40%, var(--line)); }
-.slide-card.focused { border-color: var(--accent); }
-.slide-card.moved { border-style: dashed; border-color: var(--warn); }
-.chip { flex: none; padding: 0 6px; border: 1px solid var(--highlight); border-radius: 999px; color: var(--highlight); font-size: 11px; line-height: 16px; }
-.slide-card p { margin: 0; } .slide-card .reply { color: var(--ink-soft); border-left: 2px solid var(--line-2); padding-left: 8px; }
-.slide-card small { font-size: 12px; color: var(--ink-faint); }
-button.where { display: flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; text-align: left; } button.where:hover code { color: var(--ink); }
-.num { flex: none; width: 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; background: var(--warn); color: var(--accent-ink); }
-.num.fixed { background: var(--accent); } .num.verified { background: var(--ink-faint); } .num.moved { background: transparent; border: 1px dashed var(--warn); color: var(--warn); }
+/* The card: a stop of the walk, its end, or a comment of theirs */
+.tour { position: fixed; z-index: 2147483646; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(560px, calc(100vw - 24px)); max-height: min(66vh, 520px); display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 16px; background: var(--surface); border: 1px solid var(--line-2); border-radius: 14px; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45); font-size: 15px; line-height: 22px; outline: none; }
+.tour p, .tour h2 { margin: 0; }
+.tour > * { flex: none; }
+.tour-head { display: flex; align-items: center; justify-content: space-between; min-height: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+button.x { padding: 2px 8px; border-color: transparent; }
+.tour .words { flex: 0 1 auto; min-height: 44px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.words h2 { font-size: 13px; line-height: 18px; font-weight: 400; color: var(--ink-soft); }
+.words p { white-space: pre-line; overflow-wrap: anywhere; } .words p + p { margin-top: 6px; color: var(--ink-soft); }
+.place { font-size: 13px; line-height: 18px; color: var(--warn); }
+.folded { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+button.link { padding: 0; border: 0; background: none; color: var(--ink); text-decoration: underline; }
+.tour .row button { min-height: 36px; padding: 6px 16px; font-size: 14px; }
+.tour button:focus-visible, .pill button:focus-visible, .pin:focus-visible { outline: 2px solid var(--highlight); outline-offset: 2px; }
 
-/* After End review */
+/* The ring: light inside dark, so it shows on any page */
+.ring { z-index: 2147483642; pointer-events: none; border: 3px solid var(--accent); border-radius: 8px; box-shadow: 0 0 0 2px var(--bg), inset 0 0 0 1px var(--bg), 0 0 26px 6px rgba(5, 223, 114, 0.4); animation: arrive 0.5s ease-out; }
+@keyframes arrive { from { opacity: 0; box-shadow: 0 0 0 14px rgba(5, 223, 114, 0.3); } }
+
+/* After Finish review */
 .ended { position: fixed; inset: 0; z-index: 2147483647; display: grid; place-items: center; background: rgba(19, 19, 17, 0.72); backdrop-filter: blur(2px); }
 .ended .card { position: static; }
 .ended .card b { font-size: 16px; } .ended .card p { margin: 0; }
 .note-box .live { margin: 6px 44px 0 2px; color: var(--ink-faint); font-size: 13px; line-height: 19px; font-style: italic; }
+
+/* The card and the pill side by side need this much; below it the pill moves up */
+@media (max-width: 1240px) { .pill.aside { bottom: auto; top: 12px; right: 12px; } }
+@media (max-width: 560px) {
+  .tour { bottom: 12px; padding: 12px; max-height: 60vh; }
+  .pill { max-width: calc(100vw - 24px); right: 12px; bottom: 12px; border-radius: 18px; flex-wrap: wrap; justify-content: flex-end; }
+  .card { width: calc(100vw - 24px); }
+}
+@media (prefers-reduced-motion: reduce) { .ring { animation: none; } }

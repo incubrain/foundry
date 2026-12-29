@@ -5,7 +5,7 @@ import { useCardPos } from './useCardPos'
 import { resolveSource } from './source'
 import type { ReviewApi } from './api'
 
-const props = defineProps<{ el: Element, api: ReviewApi, busy: boolean, root?: string }>()
+const props = defineProps<{ el: Element, api: ReviewApi, busy: boolean, failed?: boolean, root?: string }>()
 const emit = defineEmits<{ save: [text: string, voice: boolean], cancel: [] }>()
 const text = ref('')
 const voice = ref(false)
@@ -30,7 +30,7 @@ const save = () => !props.busy && text.value.trim() && emit('save', text.value, 
       @submit="save"
     />
     <div class="row">
-      <span class="soft">Space talks · Enter saves</span>
+      <span class="soft">{{ failed ? 'Could not save. Try again.' : 'Space talks · Enter saves' }}</span>
       <span class="grow" />
       <button
         class="ghost"

@@ -1,6 +1,8 @@
 <script setup lang="ts">
-// After End review: the dev server is stopping and Polaris is in front. A tab the browser won't let us close says so.
-import { leave } from './useEnd'
+// After Finish review, for a page nobody could close: Polaris closes its own window, a browser tab may refuse.
+import { leave } from './useFinish'
+
+defineProps<{ sent: boolean }>()
 </script>
 
 <template>
@@ -9,10 +11,9 @@ import { leave } from './useEnd'
     role="status"
   >
     <div class="card">
-      <b>Review sent — Polaris has it.</b>
+      <b>Review finished</b>
       <p class="soft">
-        Every open comment goes to one agent run. This dev server is stopping;
-        Polaris shows a Verify item when the fixes are ready.
+        {{ sent ? 'An agent has your comments. Polaris shows the fixes when they are ready.' : 'Nothing was left for an agent to do.' }}
       </p>
       <div class="row">
         <span class="grow" />
@@ -20,7 +21,7 @@ import { leave } from './useEnd'
           class="go"
           @click="leave"
         >
-          Close this tab
+          Close
         </button>
       </div>
     </div>

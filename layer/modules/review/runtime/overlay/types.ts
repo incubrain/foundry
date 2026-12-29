@@ -1,10 +1,27 @@
-/** What the gate hands the overlay. `nuxtApp` is only used for `page:finish` (SPA route changes). */
+interface SiteRouter { push: (to: string) => Promise<unknown>, resolve: (to: string) => { matched: unknown[] } }
+
+/** What the gate hands the overlay. `nuxtApp` is only used for `page:finish` and the site's own router. */
 export interface ReviewCtx {
   token: string
   origin: string
   /** Nuxt dev root, so a traced file reads as a repo-relative path. Absent in a forced build. */
   root?: string
-  nuxtApp: { hook: (name: string, fn: () => void) => unknown }
+  /** Where the walk's changes start, a commit or a time. Absent = only comments are walked. */
+  since?: string | null
+  nuxtApp: { hook: (name: string, fn: () => void) => unknown, $router?: SiteRouter }
+}
+
+/** Work done on the site with no comment behind it, one per task (Polaris `GET changes`). */
+export interface Change {
+  /** Its newest commit. */
+  id: string
+  title: string
+  detail: string
+  /** Relative to the app, as the traced sources are. */
+  files: string[]
+  /** The template lines it wrote, as `[first, last]`, by file. */
+  lines?: Record<string, [number, number][]>
+  at: string
 }
 
 /** Polaris `CommentAnchor`'s existing keys only — the store drops anything else. */
@@ -54,6 +71,3 @@ export type PinState = 'queued' | 'fixed' | 'verified' | 'moved'
 
 /** `site:<siteId>/<path>` → `/<path>` (Polaris `siteRef`). */
 export const routeOf = (ref: string): string => `/${ref.slice(ref.indexOf('/') + 1)}`
-
-/** What a comment is about, for a list row: `hero › Primary CTA`, else its route. */
-export const whereOf = (row: Row): string => [row.anchor?.section, row.anchor?.label].filter(Boolean).join(' › ') || routeOf(row.ref)

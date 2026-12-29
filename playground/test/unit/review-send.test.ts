@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { isLoopbackOrigin } from '@incubrain/foundry/modules/review/origin'
 import { makeApi, type ReviewApi } from '@incubrain/foundry/modules/review/runtime/overlay/api'
-import { canEnd, endNote, endOutcome, parseState, statusOf } from '@incubrain/foundry/modules/review/runtime/overlay/sitting'
+import { endOutcome, isHeld, parseState, statusOf } from '@incubrain/foundry/modules/review/runtime/overlay/sitting'
 import { pinState } from '@incubrain/foundry/modules/review/runtime/overlay/useAnchors'
-import { leave, useEnd } from '@incubrain/foundry/modules/review/runtime/overlay/useEnd'
+import { leave, useFinish } from '@incubrain/foundry/modules/review/runtime/overlay/useFinish'
 import type { Thread } from '@incubrain/foundry/modules/review/runtime/overlay/types'
 
 const ctx = { token: 'rv_abc', origin: 'http://localhost:4317', nuxtApp: { hook: () => {} } }
@@ -41,14 +41,14 @@ describe('api end / state request shapes', () => {
 
   it('state: GETs /state with the token and reads the sitting', async () => {
     const fetchMock = stubFetch().mockResolvedValue(reply(200, { ok: true, sitting: 'verify', open: 0, to_check: 2 }))
-    expect(await makeApi(ctx).state()).toEqual({ sitting: 'verify', open: 0, to_check: 2 })
+    expect(await makeApi(ctx).state()).toEqual({ sitting: 'verify', open: 0, to_check: 2, unsent: 0 })
     const [url, init] = fetchMock.mock.calls[0]!
     expect(url).toBe('http://localhost:4317/api/site-review/state')
     expect(init?.method).toBeUndefined()
     expect(init?.headers).toMatchObject({ 'x-site-review-token': 'rv_abc' })
   })
 
-  it('state: an unknown shape, a refusal or no Polaris answers null (the pill then falls back to the pins)', async () => {
+  it('state: an unknown shape, a refusal or no Polaris answers null (what was known stays)', async () => {
     const fetchMock = stubFetch()
     fetchMock.mockResolvedValueOnce(reply(200, { ok: true, sitting: 'dreaming' }))
     expect(await makeApi(ctx).state()).toBeNull()
@@ -59,49 +59,37 @@ describe('api end / state request shapes', () => {
   })
 })
 
-describe('sitting → what the pill says', () => {
-  it('parseState keeps known sittings and clamps counts', () => {
-    expect(parseState({ sitting: 'building', open: 4, to_check: -1 })).toEqual({ sitting: 'building', open: 4, to_check: 0 })
-    expect(parseState({ sitting: 'done' })).toEqual({ sitting: 'done', open: 0, to_check: 0 })
+describe('changes: the work done since the last review', () => {
+  it('GETs them from where the count started, a commit or a time; a refusal is null, never an empty list', async () => {
+    const fetchMock = stubFetch().mockResolvedValueOnce(reply(200, { ok: true, changes: [{ id: 'a' }] }))
+    expect(await makeApi(ctx).changes('2026-12-21T13:38:00+05:30')).toEqual([{ id: 'a' }])
+    expect(fetchMock.mock.calls[0]![0]).toBe('http://localhost:4317/api/site-review/changes?since=2026-12-21T13%3A38%3A00%2B05%3A30')
+    fetchMock.mockResolvedValueOnce(reply(500, { ok: false, error: 'git' }))
+    expect(await makeApi(ctx).changes('abc1234')).toBeNull()
+    fetchMock.mockResolvedValueOnce(reply(502, 'down'))
+    expect(await makeApi(ctx).threads()).toBeNull()
+  })
+})
+
+describe('sitting → what the overlay needs', () => {
+  it('parseState keeps known sittings, clamps counts, and reads what a finish would send', () => {
+    expect(parseState({ sitting: 'building', open: 4, to_check: -1, unsent: 1 })).toEqual({ sitting: 'building', open: 4, to_check: 0, unsent: 1 })
+    expect(parseState({ sitting: 'reviewing', open: 2 })).toEqual({ sitting: 'reviewing', open: 2, to_check: 0, unsent: 2 })
     expect(parseState(null)).toBeNull()
   })
 
-  it('blocked: Polaris waits on a decision — the pill says so and End review stays off', () => {
-    const blocked = parseState({ sitting: 'blocked', open: 2, to_check: 0 })
-    expect(blocked).toEqual({ sitting: 'blocked', open: 2, to_check: 0 })
-    expect(statusOf(blocked, true, ['queued'])).toEqual({ tone: 'check', text: 'Waiting on you — decision in Polaris' })
-    expect(canEnd(blocked, ['queued'])).toBe(false)
-  })
-
-  it('endOutcome / endNote: sent, nothing open, failed', () => {
+  it('endOutcome: sent, nothing open, failed', () => {
     expect(endOutcome({ status: 200, body: { ok: true, threads: 2 } })).toEqual({ ok: true, threads: 2, closed: false })
-    expect(endNote(endOutcome({ status: 409, body: null }))).toMatch(/^Nothing open/)
-    expect(endNote(endOutcome(null))).toMatch(/^Could not reach Polaris/)
-    expect(endNote({ ok: true, threads: 1 })).toBe('')
+    expect(endOutcome({ status: 409, body: null })).toEqual({ ok: false, reason: 'none' })
+    expect(endOutcome(null)).toEqual({ ok: false, reason: 'failed' })
   })
 
-  it('statusOf follows Polaris: fixing → N to check → All checked', () => {
-    expect(statusOf({ sitting: 'reviewing', open: 2, to_check: 0 }, false)).toBeNull()
-    expect(statusOf({ sitting: 'building', open: 0, to_check: 0 }, false)).toEqual({ tone: 'building', text: 'Sent — fixing…' })
-    expect(statusOf({ sitting: 'verify', open: 0, to_check: 3 }, false)).toEqual({ tone: 'check', text: '3 to check' })
-    expect(statusOf({ sitting: 'done', open: 0, to_check: 0 }, false)).toEqual({ tone: 'done', text: 'All checked' })
-  })
-
-  it('statusOf without Polaris state falls back to what was sent and what the pins show', () => {
-    expect(statusOf(null, true)?.text).toBe('Sent — fixing…')
-    expect(statusOf(null, false, ['fixed', 'queued', 'fixed'])?.text).toBe('2 to check')
-    expect(statusOf(null, false, ['verified', 'verified'])?.text).toBe('All checked')
-    expect(statusOf(null, false, [])).toBeNull()
-    expect(statusOf(null, false, ['verified', 'queued'])).toBeNull()
-  })
-
-  it('canEnd offers the one send while something is open and no run is already fixing', () => {
-    expect(canEnd({ sitting: 'reviewing', open: 1, to_check: 0 }, [])).toBe(true)
-    expect(canEnd({ sitting: 'reviewing', open: 0, to_check: 0 }, ['queued'])).toBe(false)
-    expect(canEnd({ sitting: 'building', open: 2, to_check: 0 }, ['queued'])).toBe(false)
-    expect(canEnd({ sitting: 'verify', open: 1, to_check: 2 }, [])).toBe(true)
-    expect(canEnd(null, ['queued'])).toBe(true)
-    expect(canEnd(null, ['fixed', 'verified'])).toBe(false)
+  it('says what an agent is doing, and that what was sent can no longer change', () => {
+    const at = (sitting: string) => parseState({ sitting })
+    expect(statusOf(at('building'))).toBe('An agent is fixing your comments')
+    expect(statusOf(at('blocked'))).toBe('Waiting for your decision in Polaris')
+    expect(['reviewing', 'verify', 'done'].map(s => statusOf(at(s)))).toEqual(['', '', ''])
+    expect([at('building'), at('blocked'), at('verify'), null].map(isHeld)).toEqual([true, true, false, false])
   })
 })
 
@@ -122,47 +110,52 @@ describe('pinState after a fix lands', () => {
   })
 })
 
-describe('useEnd', () => {
-  const apiWith = (end: ReviewApi['end']) => ({ end, reviewLogs: async () => 0 }) as unknown as ReviewApi
-
-  it('says so inline when nothing is open, and forgets the note after a few seconds', async () => {
-    vi.useFakeTimers()
-    const changed = vi.fn()
-    const end = useEnd(apiWith(async () => ({ ok: false, reason: 'none' })), changed, vi.fn())
-    await end.end()
-    expect(end.note.value).toMatch(/^Nothing open/)
-    expect(end.sent.value).toBe(false)
-    expect(changed).toHaveBeenCalledOnce()
-    vi.advanceTimersByTime(6000)
-    expect(end.note.value).toBe('')
-  })
-
-  it('marks sent on success and refreshes; a second click while sending is ignored', async () => {
-    const send = vi.fn<ReviewApi['end']>(async () => ({ ok: true, threads: 2, closed: false }))
-    const changed = vi.fn()
-    const end = useEnd(apiWith(send), changed, vi.fn())
-    await Promise.all([end.end(), end.end()])
-    expect(send).toHaveBeenCalledOnce()
-    expect(end.sent.value).toBe(true)
-    expect(end.note.value).toBe('')
-    expect(changed).toHaveBeenCalledOnce()
-  })
-
-  it('when Polaris closes the loop (closed), the page ends and leaves: closes the tab, or tells the framing Polaris', async () => {
-    const ended = vi.fn()
-    const close = vi.spyOn(window, 'close').mockImplementation(() => {})
-    const end = useEnd(apiWith(async () => ({ ok: true, threads: 1, closed: true })), vi.fn(), ended)
-    await end.end()
-    expect(ended).toHaveBeenCalledOnce()
-    expect(close).toHaveBeenCalledOnce()
+describe('Finish review', () => {
+  const steps = (open: boolean) => ({ unsent: vi.fn(async () => open), changed: vi.fn(async () => {}), found: vi.fn(), done: vi.fn() })
+  const apiWith = (over: Partial<ReviewApi>) => ({ end: vi.fn(async () => ({ ok: true as const, threads: 1, closed: true })), reviewLogs: vi.fn(async () => 0), ...over }) as unknown as ReviewApi
+  const framed = () => {
     const post = vi.fn()
     vi.stubGlobal('parent', { postMessage: post })
+    return post
+  }
+
+  it('with nothing for an agent to do: reads no logs, sends nothing, and tells Polaris it is finished', async () => {
+    const [api, s, post] = [apiWith({}), steps(false), framed()]
+    await useFinish(api, s).finish()
+    expect(api.end).not.toHaveBeenCalled()
+    expect(api.reviewLogs).not.toHaveBeenCalled()
+    expect(s.done).toHaveBeenCalledWith(false)
+    expect(post.mock.calls.map(c => c[0].type)).toEqual(['polaris-review:finished', 'polaris-review:ended'])
+  })
+
+  it('with comments open: reads the logs, sends once however often it is clicked, then finishes', async () => {
+    const [api, s, post] = [apiWith({}), steps(true), framed()]
+    const f = useFinish(api, s)
+    await Promise.all([f.finish(), f.finish()])
+    expect(api.reviewLogs).toHaveBeenCalledOnce()
+    expect(api.end).toHaveBeenCalledOnce()
+    expect(s.done).toHaveBeenCalledWith(true)
+    expect(post).toHaveBeenCalledWith({ type: 'polaris-review:finished' }, '*')
+  })
+
+  it('a send Polaris did not take says so and finishes nothing', async () => {
+    const [s, post] = [steps(true), framed()]
+    const f = useFinish(apiWith({ end: async () => ({ ok: false, reason: 'failed' }) }), s)
+    await f.finish()
+    expect(f.note.value).toBe('Could not reach Polaris. Try again.')
+    expect(f.label.value).toBe('Finish review')
+    expect(s.done).not.toHaveBeenCalled()
+    expect(post).not.toHaveBeenCalled()
+  })
+
+  it('in a tab it closes the tab', () => {
+    const close = vi.spyOn(window, 'close').mockImplementation(() => {})
     leave()
-    expect(post).toHaveBeenCalledWith({ type: 'polaris-review:ended' }, '*')
+    expect(close).toHaveBeenCalledOnce()
   })
 })
 
-describe('api: edit, remove, reply before End review', () => {
+describe('api: edit, remove, reply before it is sent', () => {
   it('POSTs each to its comment with the token; a refusal (409 once a run holds it) is false', async () => {
     const fetchMock = stubFetch().mockImplementation(async () => reply(200, { ok: true, row: {} }))
     const a = makeApi(ctx)

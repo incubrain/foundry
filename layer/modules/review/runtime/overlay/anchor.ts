@@ -6,7 +6,7 @@ import { boxOf, gapsOf, openTag, spacedText, stylesOf } from './look'
 import { chainOf, holdsOf, resolveSource } from './source'
 
 const squash = (s: string | null | undefined, max = 200) => (s ?? '').replace(/\s+/g, ' ').trim().slice(0, max)
-const words = (s: string) => new Set(squash(s, 400).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean))
+const words = (s: string, max = 400) => new Set(squash(s, max).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean))
 
 /** `el:section[data-section="x"]>div:nth-of-type(2)>h1` — a few hops up, ≤200 chars. */
 export function cssPath(el: Element): string {
@@ -66,7 +66,37 @@ const MIN_SCORE = 0.5
 /** Words an item among repeats must still share before its place in the list counts (else a deleted item's neighbour inherits the pin). */
 const SHARED_SOURCE_MIN_WORDS = 0.25
 
-export function findAnchor(a: Anchor, root?: string): Element | null {
+/** How much of an element must still be there for it to be the one that was changed. */
+const KEPT_ON_ITS_PATH = 0.5
+const KEPT_ELSEWHERE = 0.6
+const TEXT_MAX = 20_000
+
+/**
+ * The element after a fix rewrote it, which the strict match below rightly refuses: at its old path while it keeps half its words or is
+ * the only one written as it was, else the smallest part of the page that still holds most of its words.
+ */
+function findChanged(a: Anchor, onPath: Element | null): Element | null {
+  const mine = words((a.label ?? '').replace(/\S*…$/, ''))
+  const kept = (el: Element) => {
+    const now = words(spacedText(el, TEXT_MAX), TEXT_MAX)
+    return { share: [...mine].filter(w => now.has(w)).length / (mine.size || 1), of: now.size }
+  }
+  if (onPath?.localName === tagOf(a.mark)) {
+    const alone = !!a.tag && openTag(onPath) === a.tag && [...document.querySelectorAll(onPath.localName)].filter(n => openTag(n) === a.tag).length === 1
+    if (alone || (mine.size && kept(onPath).share >= KEPT_ON_ITS_PATH)) return onPath
+  }
+  if (mine.size < 4) return null // "Book now" is all over a site
+  let at: Element = document.body
+  for (;;) {
+    const next = [...at.children].map(el => ({ el, ...kept(el) })).sort((x, y) => y.share - x.share)[0]
+    if (!next || next.share < KEPT_ELSEWHERE) break
+    at = next.el
+  }
+  return at !== document.body && kept(at).of <= 8 * mine.size ? at : null
+}
+
+/** `changed`: a fix has landed on it, so a rewritten element counts too. */
+export function findAnchor(a: Anchor, root?: string, changed = false): Element | null {
   const path = a.mark?.replace(/^el:/, '')
   let bySelector: Element | null = null
   try {
@@ -92,5 +122,5 @@ export function findAnchor(a: Anchor, root?: string): Element | null {
     const score = 0.5 * c.words + (placed ? 0.3 : 0) + (c.el === bySelector ? 0.2 : 0)
     if (score >= MIN_SCORE && (!best || score > best.score)) best = { el: c.el, score }
   }
-  return best?.el ?? null
+  return best?.el ?? (changed ? findChanged(a, bySelector) : null)
 }

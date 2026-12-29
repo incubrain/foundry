@@ -3,8 +3,8 @@ import { ref } from 'vue'
 import NoteBox from './NoteBox.vue'
 import type { ReviewApi } from './api'
 
-// Edit rewords the comment; context adds a reply to it. Both can be typed or spoken.
-const props = defineProps<{ api: ReviewApi, mode: 'edit' | 'context', text: string }>()
+// Edit rewords the comment; more adds a reply to it. Both can be typed or spoken.
+const props = defineProps<{ api: ReviewApi, mode: 'edit' | 'more', text: string }>()
 const emit = defineEmits<{ save: [text: string, voice: boolean], cancel: [] }>()
 const edit = props.mode === 'edit'
 const text = ref(edit ? props.text : '')
@@ -17,8 +17,9 @@ const save = () => text.value.trim() && emit('save', text.value, voice.value)
     v-model="text"
     v-model:voice="voice"
     :api="api"
-    :placeholder="edit ? 'Reword it' : 'More context — type, or tap Space to talk'"
+    :placeholder="edit ? 'Reword it' : 'What else? Type, or tap Space to talk.'"
     @submit="save"
+    @keydown.esc.stop="emit('cancel')"
   />
   <div class="row">
     <span class="grow" />

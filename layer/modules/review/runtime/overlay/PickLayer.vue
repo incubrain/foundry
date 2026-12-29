@@ -4,7 +4,7 @@ import Composer from './Composer.vue'
 import PickBox from './PickBox.vue'
 import type { ReviewApi } from './api'
 
-defineProps<{ active: boolean, hovered: Element | null, picked: Element | null, api: ReviewApi, busy: boolean, root?: string }>()
+defineProps<{ active: boolean, hovered: Element | null, picked: Element | null, api: ReviewApi, busy: boolean, failed?: boolean, root?: string }>()
 defineEmits<{ save: [text: string, voice: boolean], cancel: [] }>()
 </script>
 
@@ -20,6 +20,7 @@ defineEmits<{ save: [text: string, voice: boolean], cancel: [] }>()
     :el="picked"
     :api="api"
     :busy="busy"
+    :failed="failed"
     :root="root"
     @save="(t, v) => $emit('save', t, v)"
     @cancel="$emit('cancel')"

@@ -4,18 +4,15 @@ import { computed, ref, type Ref } from 'vue'
 import { useEventListener, useMutationObserver, useResizeObserver, useThrottleFn } from '@vueuse/core'
 import { findAnchor } from './anchor'
 import { pinAt } from './pinAt'
+import { isFixed, isVerified, wasWorkedOn } from './stops'
 import { routeOf, type PinState, type Thread } from './types'
 
-export interface Pin { thread: Thread, n: number, el: Element | null, state: PinState, here: boolean, style: Record<string, string> }
+export interface Pin { thread: Thread, el: Element | null, state: PinState, here: boolean, style: Record<string, string> }
 
-/**
- * queued → fixed (an agent says so, waiting on you) → verified. A fix often rewrites the very element, so fixed outranks
- *  moved (it is still checkable from the slideover); an unfound element that is not fixed yet = moved.
- */
+/** queued → fixed (an agent says so, waiting on you) → verified. A fix often rewrites the very element, so fixed outranks moved. */
 export function pinState(t: Thread, found: boolean): PinState {
-  const done = t.root.done_in ?? ''
-  if (done.startsWith('verified:')) return 'verified'
-  if (done.startsWith('fix:') && t.root.status === 'resolved') return 'fixed'
+  if (isVerified(t)) return 'verified'
+  if (isFixed(t)) return 'fixed'
   return found ? 'queued' : 'moved'
 }
 
@@ -28,11 +25,11 @@ export function useAnchors(threads: Ref<Thread[]>, route: Ref<string>, root?: st
 
   return computed<Pin[]>(() => {
     void layout.value
-    return threads.value.map((thread, i) => {
+    return threads.value.map((thread) => {
       const here = routeOf(thread.root.ref) === route.value
-      const el = here && thread.root.anchor ? findAnchor(thread.root.anchor, root) : null
+      const el = here && thread.root.anchor ? findAnchor(thread.root.anchor, root, wasWorkedOn(thread)) : null
       const found = !!el?.isConnected
-      return { thread, n: i + 1, el: found ? el : null, here, state: pinState(thread, found || !here || !thread.root.anchor), style: found ? pinAt(el!) : {} }
+      return { thread, el: found ? el : null, here, state: pinState(thread, found || !here || !thread.root.anchor), style: found ? pinAt(el!) : {} }
     })
   })
 }
