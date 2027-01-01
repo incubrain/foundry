@@ -11,6 +11,8 @@ export interface BlogPostSummary {
   /** ISO 8601 UTC. */
   publishAt: string
   updatedAt?: string
+  /** The day the author last answered this again (ISO 8601). Readers see "Updated". */
+  revisedAt?: string
   canonical?: string
   author?: string
   tags?: string[]
@@ -22,6 +24,15 @@ export interface BlogPostSummary {
 /** A live post with its parsed body, ready for `<ContentRenderer>`. */
 export interface BlogPost extends BlogPostSummary {
   body: unknown
+  /** Oldest first; the first row is the first version's. Shown from two rows up. */
+  revisions?: BlogRevision[]
+  /** The body before its first revision, as minimark. */
+  firstVersion?: unknown
+}
+
+export interface BlogRevision {
+  date: string
+  note: string
 }
 
 /** Module options under `foundry.blog` in nuxt.config. */
@@ -68,4 +79,6 @@ export interface BlogCopy {
   allLabel?: string
   filterLabel?: string
   author?: { name: string, avatar?: string }
+  /** Copy above a revised post's history. */
+  revisions?: { heading?: string, intro?: string, first?: string }
 }

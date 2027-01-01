@@ -7,7 +7,7 @@ const props = defineProps<{ post: BlogPost, copy: BlogCopy, prefix: string, read
 
 // With a "Type · Pillar" eyebrow, the date moves from the headline to the byline.
 const eyebrow = computed(() => postLabels(props.post, props.copy).join(' · '))
-const byline = computed(() => !!(eyebrow.value || props.copy.author || props.readTime))
+const byline = computed(() => !!(eyebrow.value || props.copy.author || props.readTime || props.post.revisedAt))
 </script>
 
 <template>

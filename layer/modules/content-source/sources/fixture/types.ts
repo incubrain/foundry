@@ -8,6 +8,10 @@ export interface FixturePost {
   /** ISO 8601; the post goes live at this instant. */
   publishAt: string
   updatedAt?: string
+  revisedAt?: string
+  revisions?: { date: string, note: string }[]
+  /** The body before its first revision, as rich-text HTML. */
+  firstVersion?: string
   author?: string
   tags?: string[]
   image?: { src: string, alt: string }

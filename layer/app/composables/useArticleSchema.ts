@@ -25,6 +25,8 @@ export interface ArticlePost {
   description?: string
   publishAt?: string
   updatedAt?: string
+  /** The day the author last answered this again: wins over `updatedAt`. */
+  revisedAt?: string
   author?: string
   image?: { src?: string } | string
 }
@@ -34,7 +36,7 @@ export const articleFromPost = (post: ArticlePost): ArticleSchemaPage => ({
   description: post.description,
   image: typeof post.image === 'string' ? post.image : post.image?.src,
   date: post.publishAt,
-  updated: post.updatedAt,
+  updated: post.revisedAt ?? post.updatedAt,
   author: post.author ? { name: post.author } : undefined,
 })
 

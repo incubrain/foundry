@@ -77,6 +77,11 @@ export interface ContentSourceOptions {
   pages?: boolean
   /** Base path of the secret preview pages; must match the CMS tenant's previewUrl path. */
   preview?: string
+  /**
+   * Exact origins allowed to frame a post preview page and talk to it (the preview bridge).
+   * Empty (the default) turns the bridge off.
+   */
+  previewParents?: string[]
 }
 
 export interface ContentSourceModuleOptions {
@@ -90,4 +95,5 @@ export interface ContentSourceRuntimeConfig {
   preview: string
   /** The preview page streams unsaved edits from the CMS admin (payload). */
   livePreview: boolean
+  previewParents: string[]
 }

@@ -23,6 +23,7 @@ function summary(event: H3Event, post: FixturePost): BlogPostSummary {
     description: post.description,
     publishAt: post.publishAt,
     updatedAt: post.updatedAt,
+    ...(post.revisedAt ? { revisedAt: post.revisedAt } : {}),
     canonical: post.canonical,
     author: post.author,
     tags: post.tags,
@@ -50,7 +51,12 @@ function pageAt(slug: string, preview: boolean) {
   return pages().find(p => (preview || !p.draft) && pagePath(p) === path)
 }
 
-const full = (event: H3Event, post: FixturePost): BlogPost => ({ ...summary(event, post), body: htmlToMinimark(post.html) })
+const full = (event: H3Event, post: FixturePost): BlogPost => ({
+  ...summary(event, post),
+  body: htmlToMinimark(post.html),
+  ...(post.revisions?.length ? { revisions: post.revisions } : {}),
+  ...(post.firstVersion ? { firstVersion: htmlToMinimark(post.firstVersion) } : {}),
+})
 
 export default defineContentSource({
   name: 'fixture',

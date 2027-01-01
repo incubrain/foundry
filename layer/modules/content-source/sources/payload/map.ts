@@ -15,6 +15,10 @@ export interface CmsPostDoc {
   publishedAt?: string | null
   createdAt?: string
   updatedAt?: string
+  revisedAt?: string | null
+  revisions?: { date?: string | null, note?: string | null }[] | null
+  /** HTML of the post before its first revision. */
+  firstVersion?: string | null
   author?: { name?: string | null } | null
   tags?: string[] | null
   content_html?: string | null
@@ -22,6 +26,15 @@ export interface CmsPostDoc {
   _status?: 'draft' | 'published'
 }
 export interface CmsList<T> { docs: T[], totalDocs: number, hasNextPage: boolean }
+
+function revisionsOf(doc: CmsPostDoc): Pick<BlogPost, 'revisions' | 'firstVersion'> {
+  // A row still being typed in the admin (live preview) may have no date yet.
+  const rows = (doc.revisions ?? []).flatMap(r => r.date ? [{ date: r.date, note: r.note ?? '' }] : [])
+  return {
+    ...(rows.length ? { revisions: rows } : {}),
+    ...(doc.firstVersion ? { firstVersion: htmlToMinimark(doc.firstVersion) } : {}),
+  }
+}
 
 /** A CMS post as Foundry's BlogPost. `body` is minimark, as Nuxt Content stores it. */
 export function cmsPostToBlogPost(doc: CmsPostDoc, prefix: string): BlogPost {
@@ -32,6 +45,9 @@ export function cmsPostToBlogPost(doc: CmsPostDoc, prefix: string): BlogPost {
     description: doc.excerpt || doc.meta?.description || undefined,
     publishAt: doc.publishedAt || doc.createdAt || '',
     updatedAt: doc.updatedAt,
+    // Left off, not undefined, so a post never revised maps as it always did.
+    ...(doc.revisedAt ? { revisedAt: doc.revisedAt } : {}),
+    ...revisionsOf(doc),
     author: doc.author?.name || undefined,
     tags: doc.tags?.length ? doc.tags : undefined,
     image: cover ? { src: cover.url, alt: cover.alt || doc.title } : undefined,

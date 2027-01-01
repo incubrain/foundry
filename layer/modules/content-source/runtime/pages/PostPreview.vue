@@ -2,8 +2,8 @@
 import { defineAsyncComponent } from 'vue'
 import type { BlogPost, BlogRuntimeConfig } from '../../../blog/runtime/types'
 import { useBlogSeo } from '../../../blog/runtime/composables/useBlogSeo'
-import BlogPostView from '../../../blog/runtime/components/BlogPostView.vue'
 import BlogShareCard from '../../../blog/runtime/components/BlogShareCard.vue'
+import PreviewPost from '../components/PreviewPost.vue'
 import type { ContentSourceRuntimeConfig } from '../types'
 
 // The secret preview page: `<preview>/posts/<slug>?<the source's token params>`. The
@@ -39,10 +39,9 @@ useBlogSeo(initial.value, { path: livePath })
       :initial="initial!"
       :token="{ pid: String(route.query.pid ?? ''), exp: String(route.query.exp ?? ''), sig: String(route.query.sig ?? '') }"
     />
-    <BlogPostView
+    <PreviewPost
       v-else-if="initial"
       :post="initial"
-      data-cms-preview
     />
     <BlogShareCard
       v-if="initial && !initial.image"

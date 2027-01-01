@@ -37,7 +37,7 @@ const blogPrefix = (event: H3Event) =>
 
 export const toPost = (event: H3Event, doc: CmsPostDoc): BlogPost => cmsPostToBlogPost(doc, blogPrefix(event))
 
-const toSummary = ({ body: _body, ...post }: BlogPost): BlogPostSummary => post
+const toSummary = ({ body: _body, revisions: _rows, firstVersion: _first, ...post }: BlogPost): BlogPostSummary => post
 
 export async function fetchCms<T = CmsPostDoc>(event: H3Event, query: CmsQuery, apiKey = ''): Promise<CmsList<T>> {
   const { url } = payloadConfig(event)

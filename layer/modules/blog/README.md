@@ -113,6 +113,10 @@ blog:
   author:                              # turns on the post byline
     name: Jane Doe
     avatar: /images/jane.jpg           # shown on posts by this author
+  revisions:                           # above a revised post's history
+    heading: How my view has changed
+    intro: I come back to this and answer it again.
+    first: Read the first version
 ```
 
 What each key drives:
@@ -126,6 +130,15 @@ What each key drives:
 - **Byline**: `[avatar] Name · date · N min read` under the post description, when
   `author` is set, a label eyebrow took the date's place, or `readTime` is on. The name is
   the post's `author`, else `blog.author.name`.
+
+## Posts answered again
+
+A post with `revisedAt` shows `Updated <date>` in its byline (dates follow the site's
+locale), and `dateModified` in its Article schema is that day. With two or more
+`revisions` (`{ date, note }`, oldest first), the body is followed by the history, newest
+first, and the first version (`firstVersion`) opens in place. The Payload source maps the
+three fields from the CMS; the fixture source takes the same names (`firstVersion` as
+HTML). A post without them renders as before.
 
 **Read time** is computed by the source per post (`ceil(words / 230)`, at least 1).
 

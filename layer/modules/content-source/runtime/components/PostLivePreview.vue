@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useLivePreview } from '@payloadcms/live-preview-vue'
 import type { BlogPost } from '../../../blog/runtime/types'
-import BlogPostView from '../../../blog/runtime/components/BlogPostView.vue'
+import PreviewPost from './PreviewPost.vue'
 
 // Payload live preview inside the admin iframe: the form state replaces the post as it
 // is typed, routed through the site's own live endpoint (a cross-site iframe never
@@ -34,9 +34,8 @@ const { data: post } = useLivePreview<BlogPost>({
 </script>
 
 <template>
-  <BlogPostView
+  <PreviewPost
     v-if="post"
     :post="post"
-    data-cms-preview
   />
 </template>

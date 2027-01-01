@@ -11,6 +11,7 @@ source also owns the secret preview pages, live preview and the CMS publish hook
 | `fixture` | `'content.fixture.json'` | The fixture source's data file |
 | `pages` | `false` | Serve pages from the source (the Markdown pages collection stays for now) |
 | `preview` | `'/preview'` | Base of the preview pages. Must equal the CMS tenant's `previewUrl` path |
+| `previewParents` | `[]` (off) | Exact origins that may frame a post preview and talk to it (below) |
 
 ## A source is a folder
 
@@ -58,6 +59,24 @@ A CMS page is untrusted input. A block renders only as a `BLOCK_COMPONENTS` comp
 draft), publish, schedule, unpublish. The payload writer reads `FOUNDRY_CMS_URL` (falls back
 to `NUXT_PAYLOAD_URL`) and `FOUNDRY_CMS_KEY` (agent key: drafts; publisher key: publish).
 Failures throw `BlogError` from `blog/core/errors.mjs`.
+
+## Preview bridge
+
+An app that frames `<preview>/posts/:slug` (an editor of its own) can talk to the page
+with `postMessage`, when its origin is in `previewParents`. Every message is
+`{ foundry: 'post-preview', v: 1, type, … }`. The page answers only the window that
+frames it, at a listed origin.
+
+| Parent sends | Page does |
+|---|---|
+| `hello` (repeat until `ready`) | `ready { slug, title, description, publishAt, revisedAt, blocks: [{ kind, text }] }` |
+| `show { after, quote? }` | Scrolls to the block whose whole text is `after` and marks the quote (or block); `after: null` clears |
+| `draft { changes, revisedAt, note, firstNote }` | Draws the post as the CMS's `revise` would leave it, from the saved post each time; answers `drawn { missing }` |
+
+The page also sends `picked { after, quote }` (a sentence pressed or a selection inside one
+block) and `at { heading }` (the `h2` in view, null in the opening). Links open nothing
+once the parent has said `hello`. `draft` changes the post's data, not the DOM, so the same
+components draw it; words go in as text. A list's text is its items joined by a space.
 
 ## Routes Foundry adds
 

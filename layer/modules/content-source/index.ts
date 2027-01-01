@@ -16,6 +16,7 @@ const DEFAULTS = {
   fixture: 'content.fixture.json',
   pages: false,
   preview: '/preview',
+  previewParents: [] as string[],
 }
 const BUILT_IN = ['payload', 'fixture']
 const SERVER_ENTRY = ['server.ts', 'server.mjs', 'server.js']
@@ -76,6 +77,7 @@ export default defineNuxtModule<ContentSourceModuleOptions>({
       pages: content.pages,
       preview,
       livePreview: content.source === 'payload',
+      previewParents: content.previewParents,
     }
     nuxt.options.runtimeConfig.public.foundryContent = runtime
 

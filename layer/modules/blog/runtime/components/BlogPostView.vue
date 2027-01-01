@@ -2,8 +2,9 @@
 import type { BlogPost, BlogRuntimeConfig } from '../types'
 import { useBlogCopy } from '../composables/useBlogPosts'
 import BlogPostHeader from './BlogPostHeader.vue'
+import BlogPostRevisions from './BlogPostRevisions.vue'
 
-// One post: header, optional image, body, then the site's `BlogPostAfter`. The live
+// One post: header, optional image, body, its history once revised, then the site's `BlogPostAfter`. The live
 // page, the secret preview page and a site's own page all render a post through this.
 defineProps<{ post: BlogPost }>()
 
@@ -36,6 +37,13 @@ const { data: copy } = await useBlogCopy()
         :class="{ 'foundry-reading': typography }"
       />
     </UPageBody>
+    <BlogPostRevisions
+      v-if="(post.revisions?.length ?? 0) > 1"
+      :post="post"
+      :copy="copy.revisions"
+      :width="readingWidth"
+      :typography="typography"
+    />
     <BlogPostAfter :post="post" />
   </div>
 </template>

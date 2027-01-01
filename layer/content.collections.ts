@@ -85,6 +85,14 @@ export const baseConfigSchema = z.object({
           avatar: property(z.string().optional()).editor({ input: 'media' }),
         })
         .optional(),
+      // "How this has changed", under a post answered again.
+      revisions: z
+        .object({
+          heading: z.string().optional(),
+          intro: z.string().optional(),
+          first: z.string().optional(),
+        })
+        .optional(),
     })
     .optional(),
 })

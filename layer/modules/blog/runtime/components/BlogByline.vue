@@ -2,7 +2,7 @@
 import type { BlogCopy, BlogPost } from '../types'
 import { readTimeLabel } from '../utils/meta'
 
-// "[avatar] Name · date · N min read" under the post description.
+// "[avatar] Name · date · Updated date · N min read" under the post description.
 const props = defineProps<{ post: BlogPost, author?: BlogCopy['author'], date: boolean, readTime: boolean }>()
 
 const name = computed(() => props.post.author || props.author?.name)
@@ -30,7 +30,18 @@ const time = computed(() => (props.readTime ? readTimeLabel(props.post.readTime)
       day="numeric"
     />
     <span
-      v-if="time && (name || date)"
+      v-if="post.revisedAt && (name || date)"
+      aria-hidden="true"
+    >·</span>
+    <span v-if="post.revisedAt">Updated <NuxtTime
+      :datetime="post.revisedAt"
+      time-zone="UTC"
+      year="numeric"
+      month="long"
+      day="numeric"
+    /></span>
+    <span
+      v-if="time && (name || date || post.revisedAt)"
       aria-hidden="true"
     >·</span>
     <span v-if="time">{{ time }}</span>
