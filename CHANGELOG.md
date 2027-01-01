@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.13.0](https://github.com/incubrain/foundry/compare/v0.12.0...v0.13.0) (2027-01-01)
+
+### Features
+
+* **blog:** a post answered again shows its history, and its preview takes a bridge (product-validator-0bj.20) ([622f26d](https://github.com/incubrain/foundry/commit/622f26dbf5fb0c0437983313f8b69b2134f3ed8c))
+* **review:** walk the operator through each fix and change on the page (polaris-mb3ky.42) ([9d64e86](https://github.com/incubrain/foundry/commit/9d64e86006f88850f31ca8c4fc0779becec19655))
+* **site:** new Foundry home page, the front door for founders ([4d02e66](https://github.com/incubrain/foundry/commit/4d02e663b28746dc7a7da735f205cb5cbfc94ffe))
+
+### Bug Fixes
+
+* **site:** drop the removed blog collection from the Foundry site's llms.txt ([87ced19](https://github.com/incubrain/foundry/commit/87ced19d15599ad18cc452396d9b5299109c2ee2))
+* **smoke:** browser smoke uses the Playwright headless shell, never Google Chrome (product-validator-4n6.13) ([d077e9c](https://github.com/incubrain/foundry/commit/d077e9c3913aceddf863e61b6dd214ae2c663240))
+
 ## [0.12.0](https://github.com/incubrain/foundry/compare/v0.11.0...v0.12.0) (2026-12-16)
 
 ### Features
